@@ -1,9 +1,8 @@
 /**
  * Builds the browser bundle the Host serves as this package's client half.
  *
- * md-editor-rt and its dependencies are bundled; React, react-dom and
- * react/jsx-runtime stay external because the page's module table provides
- * them. The bundle is wrapped in the module-loader registration the Web client
+ * TipTap, ProseMirror and marked are bundled; React, react-dom and
+ * react/jsx-runtime stay external because the page's module table provides them. The bundle is wrapped in the module-loader registration the Web client
  * expects, and its entry id equals the package name.
  */
 import fs from 'node:fs';

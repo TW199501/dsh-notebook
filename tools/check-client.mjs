@@ -4,8 +4,8 @@
  * Evaluates lib/client.js in a VM with a React stub and a tiny DOM, then calls
  * the exported plugin's apply() with a mocked Cordis context. This proves the
  * loader wrapper, the external React requests, the locale registration, both
- * slot registrations, the editor stylesheet injection and the storage seed
- * without a browser.
+ * slot registrations, the contents settings and the storage seed without a
+ * browser.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -131,7 +131,7 @@ const plugin = definition.factory((request) => {
 });
 check(unexpected.size === 0, `unexpected external modules: ${[...unexpected].join(', ')}`);
 check(Array.isArray(plugin.inject), 'the plugin must declare its services');
-for (const service of ['slots', 'locale', 'theme']) {
+for (const service of ['slots', 'locale']) {
   check(plugin.inject?.includes(service), `the plugin does not inject the ${service} service`);
 }
 
@@ -189,10 +189,6 @@ check(typeof main?.component === 'function', 'the main slot has no page componen
 check(sidebar?.options.id === 'notebook', 'the sidebar entry id is not notebook');
 check(sidebar?.options.order === 30, 'the sidebar entry is not at order 30');
 check(typeof sidebar?.options.label === 'function' && sidebar.options.label() !== '', 'the sidebar entry has no localized label');
-check(
-  styleNodes.some((node) => typeof node.textContent === 'string' && node.textContent.length > 15000),
-  'the md-editor stylesheet was not injected',
-);
 const stored = storage.get('dsh.notebook.v1');
 check(typeof stored === 'string', 'the first-run notebook seed was not written');
 if (typeof stored === 'string') {
@@ -241,4 +237,4 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-console.log('check-client: ok (loader, externals, services, slots, styles, seed, contents settings)');
+console.log('check-client: ok (loader, externals, services, slots, seed, contents settings)');

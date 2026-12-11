@@ -29,7 +29,7 @@ jobs:
           node-version: '22'
           cache: pnpm
 
-      - name: Check and pin the latest md-editor-rt
+      - name: Check and pin the latest TipTap
         id: bump
         run: |
           node tools/update-editor.mjs --write
@@ -37,7 +37,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          VERSION=$(node -p "require('./package.json').devDependencies['md-editor-rt']")
+          VERSION=$(node -p "require('./package.json').devDependencies['@tiptap/react']")
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -56,23 +56,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.bump.outputs.version }}
         run: |
-          BRANCH="chore/update-md-editor-rt-$VERSION"
+          BRANCH="chore/update-tiptap-$VERSION"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
           git add package.json pnpm-lock.yaml lib/client.js
-          git commit -m "chore(deps): update md-editor-rt to $VERSION"
+          git commit -m "chore(deps): update TipTap to $VERSION"
           git push origin "$BRANCH"
           if gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq 'length > 0' | grep -q true; then
             echo "update-editor: a pull request for $BRANCH is already open"
             exit 0
           fi
           gh pr create --repo "$GITHUB_REPOSITORY" --base dev --head "$BRANCH" \
-            --title "chore(deps): update md-editor-rt to $VERSION" \
-            --body "Automated by the weekly md-editor-rt check.
+            --title "chore(deps): update TipTap to $VERSION" \
+            --body "Automated by the weekly TipTap check.
 
-          - Pinned md-editor-rt to $VERSION and rebuilt \`lib/client.js\`.
+          - Pinned the @tiptap/* family to $VERSION and rebuilt \`lib/client.js\`.
           - Ran the bundle, client registration and pack checks.
-          - Review the release notes: https://github.com/imzbf/md-editor-rt/releases
-          - Check the new toolbar names against \`EDITOR_TOOLBARS\` and translate any new editor strings in the zh-TW overlay if they matter.
+          - Review the release notes: https://github.com/ueberdosis/tiptap/releases
+          - Exercise the WYSIWYG toolbar and verify a Markdown round-trip (open a note, edit, check the Markdown source mode).
           - Bump the plugin version before merging, then release through \`dev\` → \`release\` → \`main\`."

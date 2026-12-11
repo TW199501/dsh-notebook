@@ -4,16 +4,20 @@
  *
  * Notes and folders are plugin-owned data kept in this app's local browser
  * storage (`dsh.notebook.v1`), so they survive panel switches, page reloads and
- * DSH restarts, and they never enter the session log. The editor is
- * `md-editor-rt` (the React port of md-editor-v3): CodeMirror 6 source pane,
- * its own formatted toolbar, live preview and shortcuts, themed with this app's
- * color scheme. The bundle is built by `dsh-notebook-build`; React and
- * react-dom resolve from the page's module table.
+ * DSH restarts, and they never enter the session log. The editor is TipTap: a
+ * ProseMirror-backed WYSIWYG surface with our own toolbar, plus a Markdown
+ * source mode. Notes are stored as Markdown; React and react-dom resolve from
+ * the page's module table, so the bundle only carries the editor itself.
  */
 import React from 'react';
-import { config, MdEditor, zh_CN } from 'md-editor-rt';
-import screenfull from 'screenfull';
-import editorCss from 'md-editor-rt/lib/style.css';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { Markdown } from '@tiptap/markdown';
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
+import Image from '@tiptap/extension-image';
+import Placeholder from '@tiptap/extension-placeholder';
 
 const h = React.createElement;
 
@@ -42,7 +46,7 @@ function createPlugin() {
       folderEmptyHint: 'This folder has no notes yet.',
       recentNotes: 'Recently updated',
       titlePlaceholder: 'Note title',
-      editorPlaceholder: 'Write Markdown here…',
+      editorPlaceholder: 'Start writing…',
       saving: 'Saving…',
       savedAt: 'Saved {time}',
       saveFailed: 'Not saved — storage is full',
@@ -58,6 +62,21 @@ function createPlugin() {
       toolH1: 'Heading 1',
       toolH2: 'Heading 2',
       toolH3: 'Heading 3',
+      toolParagraph: 'Body text',
+      toolUnderline: 'Underline',
+      toolFullscreen: 'Fullscreen',
+      toolExitFullscreen: 'Exit fullscreen',
+      viewSource: 'Markdown source',
+      sourceHint: 'Edit Markdown directly; apply to render it again.',
+      applySource: 'Apply',
+      linkDialogTitle: 'Insert link',
+      imageDialogTitle: 'Insert image',
+      urlLabel: 'URL',
+      linkTextLabel: 'Link text',
+      altLabel: 'Alt text',
+      optional: 'Optional',
+      insert: 'Insert',
+      fullscreenFailed: 'Fullscreen is unavailable here.',
       toolQuote: 'Quote',
       toolUl: 'Bulleted list',
       toolOl: 'Numbered list',
@@ -137,7 +156,7 @@ function createPlugin() {
       folderEmptyHint: '这个文件夹还没有笔记。',
       recentNotes: '最近更新',
       titlePlaceholder: '笔记标题',
-      editorPlaceholder: '在这里写 Markdown…',
+      editorPlaceholder: '开始输入…',
       saving: '保存中…',
       savedAt: '已保存 {time}',
       saveFailed: '未保存：存储空间已满',
@@ -153,6 +172,21 @@ function createPlugin() {
       toolH1: '一级标题',
       toolH2: '二级标题',
       toolH3: '三级标题',
+      toolParagraph: '正文',
+      toolUnderline: '下划线',
+      toolFullscreen: '全屏',
+      toolExitFullscreen: '退出全屏',
+      viewSource: 'Markdown 源码',
+      sourceHint: '直接编辑 Markdown，应用后会重新渲染。',
+      applySource: '应用',
+      linkDialogTitle: '插入链接',
+      imageDialogTitle: '插入图片',
+      urlLabel: '网址',
+      linkTextLabel: '链接文字',
+      altLabel: '替代文本',
+      optional: '选填',
+      insert: '插入',
+      fullscreenFailed: '此环境不支持全屏。',
       toolQuote: '引用',
       toolUl: '无序列表',
       toolOl: '有序列表',
@@ -232,7 +266,7 @@ function createPlugin() {
       folderEmptyHint: '這個資料夾還沒有筆記。',
       recentNotes: '最近更新',
       titlePlaceholder: '筆記標題',
-      editorPlaceholder: '在這裡寫 Markdown…',
+      editorPlaceholder: '開始輸入…',
       saving: '儲存中…',
       savedAt: '已儲存 {time}',
       saveFailed: '未儲存：儲存空間已滿',
@@ -248,6 +282,21 @@ function createPlugin() {
       toolH1: '一級標題',
       toolH2: '二級標題',
       toolH3: '三級標題',
+      toolParagraph: '內文',
+      toolUnderline: '底線',
+      toolFullscreen: '全螢幕',
+      toolExitFullscreen: '結束全螢幕',
+      viewSource: 'Markdown 原始碼',
+      sourceHint: '直接編輯 Markdown，套用後會重新渲染。',
+      applySource: '套用',
+      linkDialogTitle: '插入連結',
+      imageDialogTitle: '插入圖片',
+      urlLabel: '網址',
+      linkTextLabel: '連結文字',
+      altLabel: '替代文字',
+      optional: '選填',
+      insert: '插入',
+      fullscreenFailed: '此環境不支援全螢幕。',
       toolQuote: '引用',
       toolUl: '無序清單',
       toolOl: '有序清單',
@@ -886,6 +935,9 @@ function createPlugin() {
       ],
       table: ['M4 5.8h16v12.4H4z', 'M4 10.2h16', 'M4 14.6h16', 'M10 5.8v12.4'],
       hr: ['M4.6 12h14.8'],
+      underline: ['M7 5v5a5 5 0 0 0 10 0V5', 'M5.5 19.5h13'],
+      fullscreen: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
+      fullscreenExit: ['M9 4v5H4', 'M15 4v5h5', 'M9 20v-5H4', 'M15 20v-5h5'],
       panelLeftClose: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M15.4 9.6l-2.5 2.4 2.5 2.4'],
       panelLeftOpen: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M13.2 9.6l2.5 2.4-2.5 2.4'],
       undo: ['M8.2 6.8L4.2 10.8l4 4', 'M4.2 10.8h9.2a5 5 0 0 1 0 10h-2.6'],
@@ -1530,134 +1582,24 @@ function createPlugin() {
     /* Note editor                                                         */
     /* ------------------------------------------------------------------ */
 
-    const EDITOR_TOOLBARS = [
-      'bold',
-      'underline',
-      'italic',
-      'strikeThrough',
-      '-',
-      'title',
-      'sub',
-      'sup',
-      'quote',
-      'unorderedList',
-      'orderedList',
-      'task',
-      '-',
-      'codeRow',
-      'code',
-      'link',
-      'image',
-      'table',
-      '-',
-      'revoke',
-      'next',
-      'save',
-      '=',
-      'pageFullscreen',
-      'fullscreen',
-      'preview',
-      'previewOnly',
-      'htmlPreview',
-      'catalog',
-    ];
-
-    /**
-     * md-editor-rt only ships zh-CN and en-US. Overlay Traditional Chinese on
-     * the zh-CN dictionary so keys added by a newer editor release fall back to
-     * Simplified Chinese instead of disappearing.
-     */
-    const editorZhTW = {
-      ...zh_CN,
-      toolbarTips: {
-        ...zh_CN.toolbarTips,
-        bold: '粗體',
-        underline: '底線',
-        italic: '斜體',
-        strikeThrough: '刪除線',
-        title: '標題',
-        sub: '下標',
-        sup: '上標',
-        quote: '引用',
-        unorderedList: '無序清單',
-        orderedList: '有序清單',
-        task: '待辦清單',
-        codeRow: '行內程式碼',
-        code: '區塊程式碼',
-        link: '連結',
-        image: '圖片',
-        table: '表格',
-        mermaid: 'Mermaid 圖',
-        katex: 'KaTeX 公式',
-        revoke: '復原',
-        next: '重做',
-        save: '儲存',
-        prettier: '美化',
-        pageFullscreen: '瀏覽器全螢幕',
-        fullscreen: '全螢幕',
-        preview: '預覽',
-        previewOnly: '僅預覽',
-        htmlPreview: 'HTML 預覽',
-        catalog: '目錄',
-        github: '原始碼',
-      },
-      titleItem: {
-        ...zh_CN.titleItem,
-        h1: '一級標題',
-        h2: '二級標題',
-        h3: '三級標題',
-        h4: '四級標題',
-        h5: '五級標題',
-        h6: '六級標題',
-      },
-      imgTitleItem: {
-        link: '新增連結',
-        upload: '上傳圖片',
-        clip2upload: '裁剪上傳',
-      },
-      linkModalTips: {
-        ...zh_CN.linkModalTips,
-        linkTitle: '新增連結',
-        imageTitle: '新增圖片',
-        descLabel: '連結描述：',
-        descLabelPlaceHolder: '請輸入描述…',
-        urlLabel: '連結位址：',
-        urlLabelPlaceHolder: '請輸入連結…',
-        buttonOK: '確定',
-      },
-      clipModalTips: {
-        ...zh_CN.clipModalTips,
-        title: '裁剪圖片上傳',
-        buttonUpload: '上傳',
-      },
-      copyCode: {
-        ...zh_CN.copyCode,
-        text: '複製程式碼',
-        successTips: '已複製！',
-        failTips: '複製失敗！',
-      },
-      mermaid: {
-        ...zh_CN.mermaid,
-        flow: '流程圖',
-        sequence: '時序圖',
-        gantt: '甘特圖',
-        class: '類別圖',
-        state: '狀態圖',
-        pie: '圓餅圖',
-        relationship: '關係圖',
-        journey: '旅程圖',
-      },
-      katex: {
-        ...zh_CN.katex,
-        inline: '行內公式',
-        block: '區塊公式',
-      },
-      footer: {
-        ...zh_CN.footer,
-        markdownTotal: '字數',
-        scrollAuto: '同步捲動',
-      },
-    };
+    /** TipTap is headless; every visible control is ours and follows DSH tokens. */
+    function createEditorExtensions(t) {
+      return [
+        StarterKit.configure({
+          heading: { levels: [1, 2, 3, 4, 5, 6] },
+          link: { openOnClick: false, autolink: true, linkOnPaste: true },
+        }),
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        Table.configure({ resizable: false }),
+        TableRow,
+        TableHeader,
+        TableCell,
+        Image.configure({ inline: false, allowBase64: true }),
+        Placeholder.configure({ placeholder: t('editorPlaceholder') }),
+        Markdown,
+      ];
+    }
 
     function excerpt(content) {
       const line = String(content || '')
@@ -1694,19 +1636,145 @@ function createPlugin() {
       }
     }
 
-    /** md-editor only ships Chinese and English interface dictionaries. */
-    function editorLanguage() {
-      const language = activeLocale() || '';
-      if (/^zh-(tw|hant)/i.test(language)) return 'zh-TW';
-      if (/^zh/i.test(language)) return 'zh-CN';
-      return 'en-US';
+    function EditorTool(props) {
+      const { label, icon, glyph, active, disabled, onClick } = props;
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'dsh-nb-tool' + (active === true ? ' isOn' : ''),
+          title: label,
+          'aria-label': label,
+          'aria-pressed': active === undefined ? undefined : active,
+          disabled,
+          onMouseDown: (event) => event.preventDefault(),
+          onClick,
+        },
+        glyph ? h('span', { className: 'dsh-nb-toolGlyph' }, glyph) : h(Icon, { name: icon, size: 16 }),
+      );
+    }
+
+    function EditorDialog({ t, kind, initialUrl, initialText, onCancel, onConfirm }) {
+      const [url, setUrl] = React.useState(initialUrl || 'https://');
+      const [text, setText] = React.useState(initialText || '');
+      const urlRef = React.useRef(null);
+      const title = kind === 'link' ? t('linkDialogTitle') : t('imageDialogTitle');
+
+      React.useEffect(() => {
+        const node = urlRef.current;
+        if (node !== null) {
+          node.focus();
+          node.select();
+        }
+      }, []);
+
+      const submit = () => {
+        const trimmed = url.trim();
+        if (trimmed === '') return;
+        onConfirm({ url: trimmed, text: text.trim() });
+      };
+
+      return h(
+        'div',
+        {
+          className: 'dsh-nb-overlay',
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) onCancel();
+          },
+        },
+        h(
+          'div',
+          {
+            className: 'dsh-nb-dialog',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-label': title,
+            onKeyDown: (event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                onCancel();
+              } else if (event.key === 'Enter') {
+                event.preventDefault();
+                submit();
+              }
+            },
+          },
+          h('h2', { className: 'dsh-nb-dialogTitle' }, title),
+          h(
+            'label',
+            { className: 'dsh-nb-field' },
+            t('urlLabel'),
+            h('input', {
+              ref: urlRef,
+              type: 'url',
+              className: 'dsh-nb-fieldInput',
+              value: url,
+              spellCheck: false,
+              onChange: (event) => setUrl(event.target.value),
+            }),
+          ),
+          h(
+            'label',
+            { className: 'dsh-nb-field' },
+            kind === 'link' ? t('linkTextLabel') : t('altLabel'),
+            h('input', {
+              type: 'text',
+              className: 'dsh-nb-fieldInput',
+              value: text,
+              spellCheck: false,
+              placeholder: t('optional'),
+              onChange: (event) => setText(event.target.value),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-dialogActions' },
+            h('button', { type: 'button', className: 'dsh-nb-btn', onClick: onCancel }, t('cancel')),
+            h('button', { type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', onClick: submit }, t('insert')),
+          ),
+        ),
+      );
     }
 
     function NoteEditor(props) {
-      const { note, store, t, state, themeMode, autoFocusTitle, onNotice, onDelete, onTitleFocused, onSaveNow } = props;
+      const { note, store, t, state, autoFocusTitle, onNotice, onDelete, onTitleFocused, onSaveNow } = props;
       const [titleDraft, setTitleDraft] = React.useState(note.title);
+      const [mode, setMode] = React.useState('wysiwyg');
+      const [markdownDraft, setMarkdownDraft] = React.useState(note.content);
+      const [dialog, setDialog] = React.useState(null);
+      const [version, setVersion] = React.useState(0);
+      const [fullscreen, setFullscreen] = React.useState(false);
       const titleRef = React.useRef(null);
       const hostRef = React.useRef(null);
+      const lastMarkdownRef = React.useRef(note.content);
+      const initializedRef = React.useRef(false);
+      const extensions = React.useMemo(() => createEditorExtensions(t), [t]);
+
+      const editor = useEditor({
+        extensions,
+        content: note.content,
+        contentType: 'markdown',
+        editorProps: {
+          attributes: {
+            class: 'dsh-nb-md dsh-nb-prose',
+            spellcheck: 'false',
+            'aria-label': t('editorLabel'),
+          },
+        },
+        onCreate: ({ editor: instance }) => {
+          initializedRef.current = true;
+          lastMarkdownRef.current = instance.getMarkdown();
+        },
+        onUpdate: ({ editor: instance }) => {
+          setVersion((value) => value + 1);
+          if (!initializedRef.current) return;
+          const markdown = instance.getMarkdown();
+          if (markdown === lastMarkdownRef.current) return;
+          lastMarkdownRef.current = markdown;
+          store.updateNoteContent(note.id, markdown);
+        },
+        onSelectionUpdate: () => setVersion((value) => value + 1),
+      });
 
       React.useEffect(() => {
         if (!autoFocusTitle) return;
@@ -1716,20 +1784,17 @@ function createPlugin() {
           node.select();
         }
         if (onTitleFocused) onTitleFocused();
-        // Mount-time request only: the editor remounts per note, so a later
-        // selection must not steal focus into the title field.
+        // Mount-time request only: the editor remounts per note.
+      }, []);
+
+      React.useEffect(() => {
+        const handle = () => setFullscreen(document.fullscreenElement === hostRef.current);
+        document.addEventListener('fullscreenchange', handle);
+        return () => document.removeEventListener('fullscreenchange', handle);
       }, []);
 
       const focusEditor = () => {
-        const host = hostRef.current;
-        if (host === null) return;
-        const content = host.querySelector('.cm-content');
-        if (content !== null) {
-          content.focus();
-          return;
-        }
-        const fallback = host.querySelector('textarea');
-        if (fallback !== null) fallback.focus();
+        if (editor) editor.commands.focus('end');
       };
 
       const commitTitle = () => {
@@ -1752,13 +1817,91 @@ function createPlugin() {
         }
       };
 
-      const content = note.content;
+      const chain = (action) => {
+        if (!editor) return;
+        action(editor.chain().focus()).run();
+      };
+
+      const selectedText = () => {
+        if (!editor) return '';
+        const { from, to } = editor.state.selection;
+        return from === to ? '' : editor.state.doc.textBetween(from, to, ' ');
+      };
+
+      const applyDialog = ({ url, text }) => {
+        const kind = dialog === null ? null : dialog.kind;
+        setDialog(null);
+        if (!editor) return;
+        if (kind === 'image') {
+          editor.chain().focus().setImage({ src: url, alt: text || undefined }).run();
+          return;
+        }
+        if (editor.state.selection.empty) {
+          editor
+            .chain()
+            .focus()
+            .insertContent({
+              type: 'text',
+              text: text || url,
+              marks: [{ type: 'link', attrs: { href: url } }],
+            })
+            .run();
+        } else {
+          editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+        }
+      };
+
+      const toggleFullscreen = async () => {
+        const host = hostRef.current;
+        if (host === null) return;
+        try {
+          if (document.fullscreenElement === host) await document.exitFullscreen();
+          else await host.requestFullscreen();
+        } catch (error) {
+          onNotice(t('fullscreenFailed'));
+        }
+      };
+
+      const showSource = () => {
+        if (!editor) return;
+        setMarkdownDraft(editor.getMarkdown());
+        setMode('markdown');
+      };
+
+      const applySource = () => {
+        if (!editor) {
+          setMode('wysiwyg');
+          return;
+        }
+        editor.commands.setContent(markdownDraft, { contentType: 'markdown' });
+        const markdown = editor.getMarkdown();
+        lastMarkdownRef.current = markdown;
+        store.updateNoteContent(note.id, markdown);
+        store.flush();
+        setMode('wysiwyg');
+        editor.commands.focus('end');
+      };
+
+      const content = mode === 'markdown' ? markdownDraft : note.content;
       const characters = content.replace(/\s/g, '').length;
       const lineCount = content === '' ? 1 : content.split('\n').length;
+      const active = (name, attrs) => (editor ? editor.isActive(name, attrs) : false);
+      const canUndo = editor ? editor.can().undo() : false;
+      const canRedo = editor ? editor.can().redo() : false;
+      const tool = (key, labelKey, icon, onClick, options) =>
+        h(EditorTool, {
+          key,
+          label: t(labelKey),
+          icon,
+          glyph: options === undefined ? undefined : options.glyph,
+          active: options === undefined ? undefined : options.active,
+          disabled: options === undefined ? undefined : options.disabled,
+          onClick,
+        });
 
       return h(
         'div',
-        { className: 'dsh-nb-editor', 'aria-label': t('editorLabel') },
+        { className: 'dsh-nb-editor', ref: hostRef, 'aria-label': t('editorLabel') },
         h(
           'header',
           { className: 'dsh-nb-editorHead' },
@@ -1801,37 +1944,104 @@ function createPlugin() {
             }),
           ),
         ),
+        mode === 'wysiwyg'
+          ? h(
+              'div',
+              { className: 'dsh-nb-toolbar', role: 'toolbar', 'aria-label': t('formattingLabel') },
+              h(
+                'div',
+                { className: 'dsh-nb-toolbarScroll' },
+                tool('undo', 'toolUndo', 'undo', () => chain((c) => c.undo()), { disabled: !canUndo }),
+                tool('redo', 'toolRedo', 'redo', () => chain((c) => c.redo()), { disabled: !canRedo }),
+                h('span', { className: 'dsh-nb-divider', key: 'divider-1' }),
+                tool('paragraph', 'toolParagraph', null, () => chain((c) => c.setParagraph()), {
+                  glyph: 'P',
+                  active: active('paragraph'),
+                }),
+                tool('h1', 'toolH1', null, () => chain((c) => c.toggleHeading({ level: 1 })), {
+                  glyph: 'H1',
+                  active: active('heading', { level: 1 }),
+                }),
+                tool('h2', 'toolH2', null, () => chain((c) => c.toggleHeading({ level: 2 })), {
+                  glyph: 'H2',
+                  active: active('heading', { level: 2 }),
+                }),
+                tool('h3', 'toolH3', null, () => chain((c) => c.toggleHeading({ level: 3 })), {
+                  glyph: 'H3',
+                  active: active('heading', { level: 3 }),
+                }),
+                h('span', { className: 'dsh-nb-divider', key: 'divider-2' }),
+                tool('bold', 'toolBold', 'bold', () => chain((c) => c.toggleBold()), { active: active('bold') }),
+                tool('italic', 'toolItalic', 'italic', () => chain((c) => c.toggleItalic()), { active: active('italic') }),
+                tool('underline', 'toolUnderline', 'underline', () => chain((c) => c.toggleUnderline()), {
+                  active: active('underline'),
+                }),
+                tool('strike', 'toolStrike', 'strike', () => chain((c) => c.toggleStrike()), { active: active('strike') }),
+                tool('code', 'toolCode', 'code', () => chain((c) => c.toggleCode()), { active: active('code') }),
+                h('span', { className: 'dsh-nb-divider', key: 'divider-3' }),
+                tool('quote', 'toolQuote', 'quote', () => chain((c) => c.toggleBlockquote()), {
+                  active: active('blockquote'),
+                }),
+                tool('ul', 'toolUl', 'ul', () => chain((c) => c.toggleBulletList()), { active: active('bulletList') }),
+                tool('ol', 'toolOl', null, () => chain((c) => c.toggleOrderedList()), {
+                  glyph: '1.',
+                  active: active('orderedList'),
+                }),
+                tool('task', 'toolTask', 'task', () => chain((c) => c.toggleTaskList()), { active: active('taskList') }),
+                h('span', { className: 'dsh-nb-divider', key: 'divider-4' }),
+                tool('codeblock', 'toolCodeBlock', 'codeblock', () => chain((c) => c.toggleCodeBlock()), {
+                  active: active('codeBlock'),
+                }),
+                tool('hr', 'toolHr', 'hr', () => chain((c) => c.setHorizontalRule())),
+                tool('table', 'toolTable', 'table', () =>
+                  chain((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })),
+                ),
+                tool('link', 'toolLink', 'link', () => setDialog({ kind: 'link', text: selectedText() }), {
+                  active: active('link'),
+                }),
+                tool('image', 'toolImage', 'image', () => setDialog({ kind: 'image' })),
+                h('span', { className: 'dsh-nb-divider', key: 'divider-5' }),
+                tool('fullscreen', fullscreen ? 'toolExitFullscreen' : 'toolFullscreen', fullscreen ? 'fullscreenExit' : 'fullscreen', toggleFullscreen, {
+                  active: fullscreen,
+                }),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-nb-sourceToggle',
+                  title: t('viewSource'),
+                  disabled: !editor,
+                  onClick: showSource,
+                },
+                h(Icon, { name: 'code', size: 14 }),
+                h('span', null, t('viewSource')),
+              ),
+            )
+          : h(
+              'div',
+              { className: 'dsh-nb-sourceToolbar' },
+              h('span', { className: 'dsh-nb-sourceHint' }, t('sourceHint')),
+              h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => setMode('wysiwyg') }, t('cancel')),
+              h('button', { type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', onClick: applySource }, t('applySource')),
+            ),
         h(
           'div',
           { className: 'dsh-nb-editorBody' },
           h(
             'div',
-            { className: 'dsh-nb-mdeditorHost', ref: hostRef },
-            h(MdEditor, {
-              value: note.content,
-              onChange: (value) => {
-                if (value === note.content) return;
-                store.updateNoteContent(note.id, value);
-              },
-              theme: themeMode,
-              language: editorLanguage(),
-              previewTheme: 'github',
-              codeTheme: 'atom',
-              id: 'dsh-nb-md-' + note.id,
-              className: 'dsh-nb-mdeditor',
-              placeholder: t('editorPlaceholder'),
-              toolbars: EDITOR_TOOLBARS,
-              footers: [],
-              showCodeRowNumber: false,
-              noPrettier: true,
-              noMermaid: true,
-              noKatex: true,
-              noEcharts: true,
-              noUploadImg: true,
-              onSave: () => onSaveNow(),
-              style: { height: '100%' },
-            }),
+            { className: 'dsh-nb-tiptapHost', style: mode === 'markdown' ? { display: 'none' } : undefined },
+            editor === null ? null : h(EditorContent, { editor }),
           ),
+          mode === 'markdown'
+            ? h('textarea', {
+                className: 'dsh-nb-sourceArea',
+                value: markdownDraft,
+                spellCheck: false,
+                'aria-label': t('viewSource'),
+                onChange: (event) => setMarkdownDraft(event.target.value),
+              })
+            : null,
         ),
         h(
           'footer',
@@ -1841,6 +2051,15 @@ function createPlugin() {
           h('span', { className: 'dsh-nb-statusSpacer' }),
           h('span', { role: 'status', 'aria-live': 'polite' }, saveStateLabel(state, t)),
         ),
+        dialog === null
+          ? null
+          : h(EditorDialog, {
+              t,
+              kind: dialog.kind,
+              initialText: dialog.text || '',
+              onCancel: () => setDialog(null),
+              onConfirm: applyDialog,
+            }),
       );
     }
 
@@ -1959,9 +2178,8 @@ function createPlugin() {
     /* ------------------------------------------------------------------ */
 
     function NotebookPage(props) {
-      const { t, notebook: store, themeMode: themeStore } = props;
+      const { t, notebook: store } = props;
       const state = useSnapshot(store);
-      const themeMode = useSnapshot(themeStore);
       const [renamingFolderId, setRenamingFolderId] = React.useState(null);
       const [confirm, setConfirm] = React.useState(null);
       const [focusNoteId, setFocusNoteId] = React.useState(null);
@@ -2074,8 +2292,6 @@ function createPlugin() {
           onKeyDown: (event) => {
             const modifier = event.metaKey || event.ctrlKey;
             if (!modifier || event.key.toLowerCase() !== 's') return;
-            const target = event.target;
-            if (target && typeof target.closest === 'function' && target.closest('.dsh-nb-mdeditor')) return;
             event.preventDefault();
             saveNow();
           },
@@ -2142,7 +2358,6 @@ function createPlugin() {
                 store,
                 t,
                 state,
-                themeMode,
                 autoFocusTitle: focusNoteId === activeNote.id,
                 onTitleFocused: () => setFocusNoteId(null),
                 onNotice: showNotice,
@@ -2236,23 +2451,6 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-iconBtn.isDanger:hover:enabled{color:var(--dsw-alias-state-error-primary);}
 .dsh-nb-iconBtn:disabled{opacity:.4;cursor:default;}
 .dsh-nb-editorBody{flex:1;min-height:0;min-width:0;display:flex;overflow:hidden;}
-.dsh-nb-mdeditorHost{flex:1;min-width:0;min-height:0;display:flex;}
-.dsh-nb-mdeditor{flex:1;min-width:0;height:100%;}
-.dsh-nb-mdeditor.md-editor{height:100%;border:0;border-radius:0;box-shadow:none;background:var(--dsw-alias-bg-base);--md-color:var(--dsw-alias-label-primary);--md-bk-color:var(--dsw-alias-bg-base);--md-bk-color-outstand:var(--dsw-alias-bg-layer-1);--md-bk-hover-color:var(--dsw-alias-interactive-bg-hover);--md-border-color:var(--dsw-alias-border-l1);--md-border-hover-color:var(--dsw-alias-border-l2);--md-border-active-color:var(--dsw-alias-brand-primary);--md-hover-color:var(--dsw-alias-interactive-bg-hover);--md-modal-mask:var(--dsw-alias-bg-mask-1);}
-.dsh-nb-mdeditor.md-editor .md-editor-toolbar-wrapper{padding:4px 12px;border-bottom-color:var(--dsw-alias-border-l1);}
-.dsh-nb-mdeditor.md-editor .md-editor-content{gap:0;}
-.dsh-nb-mdeditor.md-editor .md-editor-input-wrapper,.dsh-nb-mdeditor.md-editor .md-editor-preview-wrapper{padding:14px 20px 28px;}
-.dsh-nb-mdeditor.md-editor .md-editor-preview-wrapper{border-left:.5px solid var(--dsw-alias-border-l1);}
-.dsh-nb-mdeditor.md-editor .md-editor-preview{font-family:var(--dsw-font-family);font-size:14px;line-height:1.75;}
-.dsh-nb-mdeditor.md-editor .md-editor-preview h1{font-size:22px;}
-.dsh-nb-mdeditor.md-editor .md-editor-preview h2{font-size:18px;}
-.dsh-nb-mdeditor.md-editor .md-editor-preview h3{font-size:16px;}
-.dsh-nb-mdeditor.md-editor .md-editor-status{display:none;}
-.dsh-nb-mdeditor.md-editor .cm-editor{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13.5px;}
-.dsh-nb-page .dsh-nb-mdeditor .cm-content:focus-visible,.dsh-nb-page .dsh-nb-mdeditor .cm-scroller:focus-visible,.dsh-nb-page .dsh-nb-mdeditor .cm-editor *:focus-visible{outline:none;}
-@media (max-width:760px){
-.dsh-nb-mdeditor.md-editor .md-editor-preview-wrapper{border-left:0;border-top:.5px solid var(--dsw-alias-border-l1);}
-}
 .dsh-nb-toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:5px 16px;border-top:.5px solid var(--dsw-alias-border-l1);border-bottom:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-toolbarScroll{flex:1;min-width:0;display:flex;align-items:center;gap:1px;overflow-x:auto;scrollbar-width:none;}
 .dsh-nb-toolbarScroll::-webkit-scrollbar{display:none;}
@@ -2261,19 +2459,31 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-tool:disabled{opacity:.35;cursor:default;}
 .dsh-nb-toolGlyph{font-size:11px;line-height:1;font-weight:600;letter-spacing:-.02em;}
 .dsh-nb-divider{flex:none;width:1px;height:16px;margin:0 4px;background:var(--dsw-alias-border-l1);}
-.dsh-nb-seg{flex:none;display:inline-flex;align-items:center;gap:2px;padding:2px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;}
-.dsh-nb-segBtn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
-.dsh-nb-segBtn.isOn{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);}
-.dsh-nb-segBtn:hover{color:var(--dsw-alias-label-primary);}
-.dsh-nb-segBtn:hover:not(.isOn){background:var(--dsw-alias-interactive-bg-hover);}
-.dsh-nb-segLabel{white-space:nowrap;}
-.dsh-nb-body{flex:1;min-height:0;display:flex;min-width:0;}
-.dsh-nb-body.isSplit .dsh-nb-sourcePane,.dsh-nb-body.isSplit .dsh-nb-previewPane{flex:1 1 50%;}
-.dsh-nb-sourcePane{flex:1;min-width:0;min-height:0;display:flex;}
-.dsh-nb-source{flex:1;min-width:0;min-height:0;box-sizing:border-box;resize:none;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);padding:16px 20px 32px;font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13.5px;line-height:1.75;tab-size:2;}
-.dsh-nb-source::placeholder{color:var(--dsw-alias-label-secondary);}
-.dsh-nb-source:focus-visible{outline:none;}
-.dsh-nb-previewPane{flex:1;min-width:0;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:16px 24px 40px;border-left:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-tool.isOn{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);}
+.dsh-nb-sourceToggle{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
+.dsh-nb-sourceToggle:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dsh-nb-sourceToggle:disabled{opacity:.4;cursor:default;}
+.dsh-nb-sourceToolbar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 16px;border-top:.5px solid var(--dsw-alias-border-l1);border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-sourceHint{flex:1;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-tiptapHost{flex:1;min-width:0;min-height:0;overflow:auto;scrollbar-gutter:stable;}
+.dsh-nb-prose{box-sizing:border-box;min-height:100%;padding:18px 24px 48px;outline:none;font-size:14px;line-height:1.75;overflow-wrap:break-word;}
+.dsh-nb-prose:focus-visible{outline:none;}
+.dsh-nb-prose p.is-editor-empty:first-child::before{content:attr(data-placeholder);float:left;height:0;color:var(--dsw-alias-label-secondary);pointer-events:none;}
+.dsh-nb-prose ul[data-type='taskList']{list-style:none;padding-left:.2em;}
+.dsh-nb-prose ul[data-type='taskList'] li{display:flex;align-items:flex-start;gap:8px;}
+.dsh-nb-prose ul[data-type='taskList'] li>label{margin-top:4px;}
+.dsh-nb-prose ul[data-type='taskList'] li>label input{accent-color:var(--dsw-alias-brand-primary);}
+.dsh-nb-prose ul[data-type='taskList'] li>div{flex:1;min-width:0;}
+.dsh-nb-prose .tableWrapper{overflow-x:auto;}
+.dsh-nb-prose td,.dsh-nb-prose th{position:relative;}
+.dsh-nb-prose .selectedCell::after{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent);pointer-events:none;}
+.dsh-nb-prose .ProseMirror-selectednode{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dsh-nb-sourceArea{flex:1;min-width:0;min-height:0;box-sizing:border-box;margin:0 20px 16px;resize:none;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:14px 16px;font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13.5px;line-height:1.7;outline:none;}
+.dsh-nb-field{display:grid;gap:5px;margin:12px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-fieldInput{height:32px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none;}
+.dsh-nb-fieldInput:focus{border-color:var(--dsw-alias-brand-primary);}
+.dsh-nb-editor:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;background:var(--dsw-alias-bg-base);}
+.dsh-nb-editor:fullscreen .dsh-nb-editorHead{padding-top:14px;}
 .dsh-nb-status{flex:none;display:flex;align-items:center;gap:14px;height:30px;padding:0 18px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-statusSpacer{flex:1;}
 .dsh-nb-md{font-size:14px;line-height:1.75;overflow-wrap:break-word;}
@@ -2332,7 +2542,6 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:calc(40px + var(--dsh
 .dsh-nb-dialogBody{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
 .dsh-nb-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:25;max-width:70%;padding:7px 14px;border-radius:16px;background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:12px;line-height:18px;box-shadow:0 8px 24px color-mix(in srgb,#000000 18%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.dsh-nb-body.isSplit .dsh-nb-previewPane{border-left:0;border-top:.5px solid var(--dsw-alias-border-l1);}
 }
 @media (max-width:760px){
 .dsh-nb-page{flex-direction:column;}
@@ -2345,11 +2554,11 @@ html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(10px + var(--dsh-
 .dsh-nb-editorHead{padding-top:10px;}
 html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:10px;}
 .dsh-nb-editorMeta{display:none;}
-.dsh-nb-body.isSplit .dsh-nb-sourcePane,.dsh-nb-body.isSplit .dsh-nb-previewPane{flex:1 1 50%;}
-.dsh-nb-previewPane{border-left:0;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-sourceToggle span{display:none;}
+.dsh-nb-prose{padding:12px 16px 32px;}
+.dsh-nb-sourceArea{margin:0 12px 12px;}
 .dsh-nb-homeInner{padding-top:12px;}
 html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
-.dsh-nb-segLabel{display:none;}
 }
 `;
 
@@ -2380,51 +2589,9 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
       );
     }
 
-    function createThemeModeStore(ctx) {
-      let mode = ctx.theme.getTheme().active.colorScheme === 'dark' ? 'dark' : 'light';
-      const listeners = new Set();
-      ctx.effect(
-        () =>
-          ctx.on('theme/change', (snapshot) => {
-            const next = snapshot && snapshot.active && snapshot.active.colorScheme === 'dark' ? 'dark' : 'light';
-            if (next === mode) return;
-            mode = next;
-            for (const listener of Array.from(listeners)) listener();
-          }),
-        'notebook: theme listener',
-      );
-      return {
-        getSnapshot: () => mode,
-        subscribe: (listener) => {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
-      };
-    }
-
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { en, zh, 'zh-TW': zhTW }), 'notebook: dictionaries');
       const t = ctx.locale.bind(NS);
-      try {
-        config({
-          editorExtensions: { screenfull: { instance: screenfull } },
-          editorConfig: { languageUserDefined: { 'zh-TW': editorZhTW } },
-        });
-      } catch (error) {
-        console.warn('notebook: editor configuration failed', error);
-      }
-      const themeMode = createThemeModeStore(ctx);
-      ctx.effect(() => {
-        const style = document.createElement('style');
-        style.setAttribute('data-dsh-notebook', 'editor');
-        style.textContent = editorCss;
-        document.head.appendChild(style);
-        return () => {
-          style.remove();
-        };
-      }, 'notebook: editor styles');
       const store = createNotebookStore();
       store.setSeedText({ untitledNote: t('untitledNote'), untitledFolder: t('untitledFolder') });
       store.ensureSeed({
@@ -2438,7 +2605,7 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
             name: 'main',
             key: PANEL_ID,
             locale: NS,
-            inject: () => ({ notebook: store, themeMode }),
+            inject: () => ({ notebook: store }),
           },
           NotebookPage,
         ),
@@ -2458,7 +2625,7 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
     }
 
     return {
-      inject: ['slots', 'locale', 'theme'],
+      inject: ['slots', 'locale'],
       apply,
     };
 }

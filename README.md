@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，並以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕；另保留 Markdown 原始碼模式。筆記仍以 Markdown 儲存。
 
-- 版本 `1.2.1`（TipTap WYSIWYG 編輯器、可收合／調整寬度的目錄、編輯器更新流程、工具列 tooltip）。
+- 版本 `1.2.2`（TipTap WYSIWYG 編輯器、Markdown 貼上解析、可收合／調整寬度的目錄、工具列 tooltip）。
 - 以 DeepSeek Harness `0.2.2-rc.5` 的 Web 用戶端模組表建置（頁面提供 React 18.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機應用程式的瀏覽器儲存空間（`dsh.notebook.v1`），不寫入工作階段或檔案。
 
@@ -28,7 +28,7 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.1
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.2
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。
@@ -52,8 +52,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-notebook
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-notebook-1.2.1.tgz（內容由 package.json 的 files 決定）
-dsh plugin --profile desktop add ./dsh-notebook-1.2.1.tgz
+pnpm pack            # 產生 dsh-notebook-1.2.2.tgz（內容由 package.json 的 files 決定）
+dsh plugin --profile desktop add ./dsh-notebook-1.2.2.tgz
 ```
 
 ## 使用
@@ -62,10 +62,11 @@ dsh plugin --profile desktop add ./dsh-notebook-1.2.1.tgz
 2. 左欄是資料夾樹：**+** 新增筆記、資料夾圖示新增資料夾；兩者都建立在你目前選取的資料夾，或最上層。目錄標題右側的面板圖示可把目錄收成窄條，再按左側窄條的圖示展開；拖曳目錄右緣可調整寬度。
 3. 新筆記會選取標題，輸入標題後按 Enter 進入編輯器。
 4. 直接在渲染後的內容上編輯。工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片網址、復原／重做與全螢幕；右上角「Markdown 原始碼」可切到文字模式，套用後重新渲染。
-5. 停止輸入後自動儲存（存回 Markdown）；頁尾顯示狀態與字數。`⌘S`／`Ctrl+S` 可立即寫入。Markdown 原始碼模式按「套用」也會立即儲存。
-6. 滑過列可看到操作：資料夾有新增筆記／重新命名／刪除，筆記有刪除；刪除前會確認。
-7. 搜尋欄搜尋標題與內文，結果顯示資料夾路徑；在搜尋欄按 Escape 清除。
-8. 標題右側可複製 Markdown、下載 `.md`、刪除筆記。
+5. 從別處複製純文字 Markdown 貼上時，只要內容看起來像 Markdown（多行，或含標題／清單／程式碼／表格等語法），會自動解析成所見即所得；從瀏覽器複製的富文本（含 HTML）則保留原本格式。
+6. 停止輸入後自動儲存（存回 Markdown）；頁尾顯示狀態與字數。`⌘S`／`Ctrl+S` 可立即寫入。Markdown 原始碼模式按「套用」也會立即儲存。
+7. 滑過列可看到操作：資料夾有新增筆記／重新命名／刪除，筆記有刪除；刪除前會確認。
+8. 搜尋欄搜尋標題與內文，結果顯示資料夾路徑；在搜尋欄按 Escape 清除。
+9. 標題右側可複製 Markdown、下載 `.md`、刪除筆記。
 
 ## 更新與移除
 
@@ -82,6 +83,7 @@ dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 - 換 origin（例如改用不同 port 的 `dsh web`）會被視為另一個儲存空間；桌面版使用固定的 `dsh-app://app` origin。
 - 筆記仍以 Markdown 儲存；TipTap 用 `marked` 解析、編輯後再序列化回 Markdown。原始 HTML、非標準語法或部分巢狀結構可能被正規化或忽略。
 - TipTap 是富文本模型，開啟既有筆記時會把 Markdown 解析成文件，編輯後再序列化回 Markdown；複雜或非標準的 Markdown 語法可能被正規化（例如 HTML、巢狀引用、部分表格對齊）。建議先在來源模式確認重要筆記的長相。
+- 貼上純文字時會用「看起來像 Markdown」的判斷決定是否解析；若你只想貼上字面文字，可先用 Markdown 原始碼模式貼上再套用，或先貼到其他純文字編輯器再貼過來。
 - 沒有版本歷史或資源回收筒，刪除在確認後立即生效。
 - 移動筆記目前用拖曳；列上的操作按鈕可用 Tab 聚焦。
 

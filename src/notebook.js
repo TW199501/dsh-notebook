@@ -1734,6 +1734,20 @@ function createPlugin() {
       }
     }
 
+    /**
+     * Plain-text pastes from another document are usually Markdown. Only take
+     * over when the clipboard has no HTML flavour (rich pastes keep their
+     * formatting) and the text looks like a Markdown block or has inline syntax.
+     */
+    function looksLikeMarkdown(text) {
+      if (typeof text !== 'string' || text.trim() === '') return false;
+      if (text.includes('\n')) return true;
+      return (
+        /^\s*(#{1,6}\s|>\s|[-*+]\s|\d{1,9}[.)]\s|```|\|)/m.test(text) ||
+        /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|~~[^~]+~~)/.test(text)
+      );
+    }
+
     function EditorTool(props) {
       const { label, icon, glyph, active, disabled, onClick } = props;
       return h(
@@ -1842,6 +1856,7 @@ function createPlugin() {
       const [fullscreen, setFullscreen] = React.useState(false);
       const titleRef = React.useRef(null);
       const hostRef = React.useRef(null);
+      const editorRef = React.useRef(null);
       const lastMarkdownRef = React.useRef(note.content);
       const initializedRef = React.useRef(false);
       const extensions = React.useMemo(() => createEditorExtensions(t), [t]);
@@ -1856,8 +1871,24 @@ function createPlugin() {
             spellcheck: 'false',
             'aria-label': t('editorLabel'),
           },
+          handlePaste: (view, event) => {
+            const clipboard = event.clipboardData;
+            if (clipboard === null) return false;
+            const html = clipboard.getData('text/html');
+            const text = clipboard.getData('text/plain');
+            if (html !== '' || !looksLikeMarkdown(text)) return false;
+            const instance = editorRef.current;
+            if (instance === null) return false;
+            event.preventDefault();
+            window.setTimeout(() => {
+              if (instance.isDestroyed) return;
+              instance.commands.insertContent(text, { contentType: 'markdown' });
+            }, 0);
+            return true;
+          },
         },
         onCreate: ({ editor: instance }) => {
+          editorRef.current = instance;
           initializedRef.current = true;
           lastMarkdownRef.current = instance.getMarkdown();
         },

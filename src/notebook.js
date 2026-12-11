@@ -11,7 +11,8 @@
  * react-dom resolve from the page's module table.
  */
 import React from 'react';
-import { MdEditor } from 'md-editor-rt';
+import { config, MdEditor, zh_CN } from 'md-editor-rt';
+import screenfull from 'screenfull';
 import editorCss from 'md-editor-rt/lib/style.css';
 
 const h = React.createElement;
@@ -1534,8 +1535,10 @@ function createPlugin() {
       'underline',
       'italic',
       'strikeThrough',
-      'title',
       '-',
+      'title',
+      'sub',
+      'sup',
       'quote',
       'unorderedList',
       'orderedList',
@@ -1549,12 +1552,112 @@ function createPlugin() {
       '-',
       'revoke',
       'next',
+      'save',
       '=',
+      'pageFullscreen',
+      'fullscreen',
       'preview',
       'previewOnly',
+      'htmlPreview',
       'catalog',
-      'save',
     ];
+
+    /**
+     * md-editor-rt only ships zh-CN and en-US. Overlay Traditional Chinese on
+     * the zh-CN dictionary so keys added by a newer editor release fall back to
+     * Simplified Chinese instead of disappearing.
+     */
+    const editorZhTW = {
+      ...zh_CN,
+      toolbarTips: {
+        ...zh_CN.toolbarTips,
+        bold: '粗體',
+        underline: '底線',
+        italic: '斜體',
+        strikeThrough: '刪除線',
+        title: '標題',
+        sub: '下標',
+        sup: '上標',
+        quote: '引用',
+        unorderedList: '無序清單',
+        orderedList: '有序清單',
+        task: '待辦清單',
+        codeRow: '行內程式碼',
+        code: '區塊程式碼',
+        link: '連結',
+        image: '圖片',
+        table: '表格',
+        mermaid: 'Mermaid 圖',
+        katex: 'KaTeX 公式',
+        revoke: '復原',
+        next: '重做',
+        save: '儲存',
+        prettier: '美化',
+        pageFullscreen: '瀏覽器全螢幕',
+        fullscreen: '全螢幕',
+        preview: '預覽',
+        previewOnly: '僅預覽',
+        htmlPreview: 'HTML 預覽',
+        catalog: '目錄',
+        github: '原始碼',
+      },
+      titleItem: {
+        ...zh_CN.titleItem,
+        h1: '一級標題',
+        h2: '二級標題',
+        h3: '三級標題',
+        h4: '四級標題',
+        h5: '五級標題',
+        h6: '六級標題',
+      },
+      imgTitleItem: {
+        link: '新增連結',
+        upload: '上傳圖片',
+        clip2upload: '裁剪上傳',
+      },
+      linkModalTips: {
+        ...zh_CN.linkModalTips,
+        linkTitle: '新增連結',
+        imageTitle: '新增圖片',
+        descLabel: '連結描述：',
+        descLabelPlaceHolder: '請輸入描述…',
+        urlLabel: '連結位址：',
+        urlLabelPlaceHolder: '請輸入連結…',
+        buttonOK: '確定',
+      },
+      clipModalTips: {
+        ...zh_CN.clipModalTips,
+        title: '裁剪圖片上傳',
+        buttonUpload: '上傳',
+      },
+      copyCode: {
+        ...zh_CN.copyCode,
+        text: '複製程式碼',
+        successTips: '已複製！',
+        failTips: '複製失敗！',
+      },
+      mermaid: {
+        ...zh_CN.mermaid,
+        flow: '流程圖',
+        sequence: '時序圖',
+        gantt: '甘特圖',
+        class: '類別圖',
+        state: '狀態圖',
+        pie: '圓餅圖',
+        relationship: '關係圖',
+        journey: '旅程圖',
+      },
+      katex: {
+        ...zh_CN.katex,
+        inline: '行內公式',
+        block: '區塊公式',
+      },
+      footer: {
+        ...zh_CN.footer,
+        markdownTotal: '字數',
+        scrollAuto: '同步捲動',
+      },
+    };
 
     function excerpt(content) {
       const line = String(content || '')
@@ -1593,7 +1696,10 @@ function createPlugin() {
 
     /** md-editor only ships Chinese and English interface dictionaries. */
     function editorLanguage() {
-      return /^zh/i.test(activeLocale() || '') ? 'zh-CN' : 'en-US';
+      const language = activeLocale() || '';
+      if (/^zh-(tw|hant)/i.test(language)) return 'zh-TW';
+      if (/^zh/i.test(language)) return 'zh-CN';
+      return 'en-US';
     }
 
     function NoteEditor(props) {
@@ -2301,6 +2407,14 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { en, zh, 'zh-TW': zhTW }), 'notebook: dictionaries');
       const t = ctx.locale.bind(NS);
+      try {
+        config({
+          editorExtensions: { screenfull: { instance: screenfull } },
+          editorConfig: { languageUserDefined: { 'zh-TW': editorZhTW } },
+        });
+      } catch (error) {
+        console.warn('notebook: editor configuration failed', error);
+      }
       const themeMode = createThemeModeStore(ctx);
       ctx.effect(() => {
         const style = document.createElement('style');

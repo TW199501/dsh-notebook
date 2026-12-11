@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，並以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕；另保留 Markdown 原始碼模式。筆記仍以 Markdown 儲存。
 
-- 版本 `2.0.0`（編輯器改為 TipTap WYSIWYG，筆記仍存 Markdown）。
+- 版本 `1.2.0`（TipTap WYSIWYG 編輯器、可收合／調整寬度的目錄、編輯器更新流程）。
 - 以 DeepSeek Harness `0.2.2-rc.5` 的 Web 用戶端模組表建置（頁面提供 React 18.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機應用程式的瀏覽器儲存空間（`dsh.notebook.v1`），不寫入工作階段或檔案。
 
@@ -28,7 +28,7 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v2.0.0
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.0
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。
@@ -52,8 +52,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-notebook
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-notebook-2.0.0.tgz（內容由 package.json 的 files 決定）
-dsh plugin --profile desktop add ./dsh-notebook-2.0.0.tgz
+pnpm pack            # 產生 dsh-notebook-1.2.0.tgz（內容由 package.json 的 files 決定）
+dsh plugin --profile desktop add ./dsh-notebook-1.2.0.tgz
 ```
 
 ## 使用

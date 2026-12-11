@@ -107,6 +107,9 @@ function createPlugin() {
       deletedNotice: 'Deleted',
       movedNotice: 'Moved',
       moveHint: 'Drag a note onto a folder to move it.',
+      hideTree: 'Hide contents',
+      showTree: 'Show contents',
+      resizeTree: 'Resize contents',
       welcomeTitle: 'Getting started',
       formattingLabel: 'Formatting',
       viewLabel: 'View',
@@ -199,6 +202,9 @@ function createPlugin() {
       deletedNotice: '已删除',
       movedNotice: '已移动',
       moveHint: '把笔记拖到文件夹上即可移动。',
+      hideTree: '收起目录',
+      showTree: '展开目录',
+      resizeTree: '调整目录宽度',
       welcomeTitle: '开始使用',
       formattingLabel: '格式工具',
       viewLabel: '视图',
@@ -291,6 +297,9 @@ function createPlugin() {
       deletedNotice: '已刪除',
       movedNotice: '已移動',
       moveHint: '把筆記拖到資料夾上即可移動。',
+      hideTree: '收起目錄',
+      showTree: '展開目錄',
+      resizeTree: '調整目錄寬度',
       welcomeTitle: '開始使用',
       formattingLabel: '格式工具',
       viewLabel: '檢視',
@@ -431,6 +440,8 @@ function createPlugin() {
           if (ui.expanded[key] === false) expanded[key] = false;
         }
       }
+      const rawWidth = Number(ui.treeWidth);
+      const treeWidth = Number.isFinite(rawWidth) ? Math.min(480, Math.max(200, Math.round(rawWidth))) : 272;
       return {
         folders,
         notes,
@@ -439,6 +450,8 @@ function createPlugin() {
         expanded,
         seeded: ui.seeded === true,
         savedAt: Number(ui.savedAt) || null,
+        treeCollapsed: ui.treeCollapsed === true,
+        treeWidth,
       };
     }
 
@@ -493,6 +506,8 @@ function createPlugin() {
             expanded: state.expanded,
             seeded: state.seeded,
             savedAt,
+            treeCollapsed: state.treeCollapsed,
+            treeWidth: state.treeWidth,
           },
         };
         let saved = false;
@@ -701,6 +716,20 @@ function createPlugin() {
         emit();
       }
 
+      function setTreeCollapsed(collapsed) {
+        const next = collapsed === true;
+        if (next === state.treeCollapsed) return;
+        commit({ treeCollapsed: next });
+      }
+
+      function setTreeWidth(width) {
+        const numeric = Number(width);
+        if (!Number.isFinite(numeric)) return;
+        const next = Math.min(480, Math.max(200, Math.round(numeric)));
+        if (next === state.treeWidth) return;
+        commit({ treeWidth: next });
+      }
+
       function ensureSeed(seed) {
         if (raw !== null || state.notes.length > 0 || state.seeded) return;
         const now = Date.now();
@@ -796,6 +825,8 @@ function createPlugin() {
         deleteNote,
         moveNote,
         setQuery,
+        setTreeCollapsed,
+        setTreeWidth,
         flush,
         dispose,
       };
@@ -854,6 +885,8 @@ function createPlugin() {
       ],
       table: ['M4 5.8h16v12.4H4z', 'M4 10.2h16', 'M4 14.6h16', 'M10 5.8v12.4'],
       hr: ['M4.6 12h14.8'],
+      panelLeftClose: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M15.4 9.6l-2.5 2.4 2.5 2.4'],
+      panelLeftOpen: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M13.2 9.6l2.5 2.4-2.5 2.4'],
       undo: ['M8.2 6.8L4.2 10.8l4 4', 'M4.2 10.8h9.2a5 5 0 0 1 0 10h-2.6'],
       redo: ['M15.8 6.8l4 4-4 4', 'M19.8 10.8h-9.2a5 5 0 0 0 0 10h2.6'],
     };
@@ -1076,6 +1109,7 @@ function createPlugin() {
         state,
         t,
         renamingId,
+        onCollapse,
         onSelectNote,
         onSelectFolder,
         onToggleFolder,
@@ -1422,6 +1456,14 @@ function createPlugin() {
             h(
               'div',
               { className: 'dsh-nb-treeActions' },
+              onCollapse
+                ? h(IconButton, {
+                    label: t('hideTree'),
+                    icon: 'panelLeftClose',
+                    size: 16,
+                    onClick: onCollapse,
+                  })
+                : null,
               h(IconButton, {
                 label: t('newNote'),
                 icon: 'plus',
@@ -1818,14 +1860,43 @@ function createPlugin() {
       const [confirm, setConfirm] = React.useState(null);
       const [focusNoteId, setFocusNoteId] = React.useState(null);
       const [notice, setNotice] = React.useState(null);
+      const [dragWidth, setDragWidth] = React.useState(null);
       const noticeTimerRef = React.useRef(null);
+      const resizeCleanupRef = React.useRef(null);
 
       React.useEffect(
         () => () => {
           if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+          if (resizeCleanupRef.current !== null) resizeCleanupRef.current();
         },
         [],
       );
+
+      const startResize = (event) => {
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = state.treeWidth;
+        const onMove = (moveEvent) => {
+          const next = Math.min(480, Math.max(200, startWidth + moveEvent.clientX - startX));
+          setDragWidth(next);
+        };
+        const finish = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+          document.body.classList.remove('dsh-nb-resizing');
+          resizeCleanupRef.current = null;
+          setDragWidth((current) => {
+            if (current !== null) store.setTreeWidth(current);
+            return null;
+          });
+        };
+        resizeCleanupRef.current = finish;
+        document.body.classList.add('dsh-nb-resizing');
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
+      };
 
       const saveNow = () => {
         const saved = store.flush();
@@ -1904,22 +1975,49 @@ function createPlugin() {
           },
         },
         h('style', null, CSS),
-        h(NotebookTree, {
-          state,
-          t,
-          renamingId: renamingFolderId,
-          onSelectNote: store.selectNote,
-          onSelectFolder: store.selectFolder,
-          onToggleFolder: store.toggleFolder,
-          onNewNote: handleNewNote,
-          onNewFolder: handleNewFolder,
-          onStartRename: setRenamingFolderId,
-          onEndRename: handleEndRename,
-          onDeleteNote: requestDeleteNote,
-          onDeleteFolder: requestDeleteFolder,
-          onMoveNote: handleMoveNote,
-          onQuery: store.setQuery,
-        }),
+        state.treeCollapsed
+          ? h(
+              'div',
+              { className: 'dsh-nb-rail' },
+              h(IconButton, {
+                label: t('showTree'),
+                icon: 'panelLeftOpen',
+                size: 16,
+                onClick: () => store.setTreeCollapsed(false),
+              }),
+            )
+          : h(
+              'div',
+              {
+                className: 'dsh-nb-treePane',
+                style: { '--dsh-nb-tree-width': (dragWidth === null ? state.treeWidth : dragWidth) + 'px' },
+              },
+              h(NotebookTree, {
+                state,
+                t,
+                renamingId: renamingFolderId,
+                onCollapse: () => store.setTreeCollapsed(true),
+                onSelectNote: store.selectNote,
+                onSelectFolder: store.selectFolder,
+                onToggleFolder: store.toggleFolder,
+                onNewNote: handleNewNote,
+                onNewFolder: handleNewFolder,
+                onStartRename: setRenamingFolderId,
+                onEndRename: handleEndRename,
+                onDeleteNote: requestDeleteNote,
+                onDeleteFolder: requestDeleteFolder,
+                onMoveNote: handleMoveNote,
+                onQuery: store.setQuery,
+              }),
+              h('div', {
+                className: 'dsh-nb-treeResizer',
+                role: 'separator',
+                'aria-orientation': 'vertical',
+                'aria-label': t('resizeTree'),
+                onPointerDown: startResize,
+                onDoubleClick: () => store.setTreeWidth(272),
+              }),
+            ),
         h(
           'div',
           { className: 'dsh-nb-main' },
@@ -1973,6 +2071,13 @@ function createPlugin() {
 .dsh-nb-page{position:relative;display:flex;height:100%;min-height:0;overflow:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6;}
 .dsh-nb-page :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dsh-nb-tree{display:flex;flex-direction:column;flex:none;width:272px;min-width:0;min-height:0;border-right:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
+.dsh-nb-treePane{position:relative;display:flex;flex:none;width:var(--dsh-nb-tree-width,272px);min-height:0;max-width:480px;border-right:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-treePane .dsh-nb-tree{width:100%;height:100%;border-right:0;}
+.dsh-nb-treeResizer{position:absolute;top:0;right:-3px;bottom:0;width:6px;z-index:2;cursor:col-resize;background:transparent;}
+.dsh-nb-treeResizer:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);}
+body.dsh-nb-resizing,body.dsh-nb-resizing *{cursor:col-resize !important;user-select:none !important;}
+.dsh-nb-rail{flex:none;display:flex;flex-direction:column;align-items:center;width:40px;min-height:0;padding-top:18px;border-right:.5px solid var(--dsw-alias-border-l1);}
+html[data-platform='darwin'] .dsh-nb-rail{padding-top:calc(18px + var(--dsh-frame-top-clearance,0px));}
 .dsh-nb-treeHead{flex:none;display:grid;gap:10px;padding:18px 12px 10px;}
 html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(18px + var(--dsh-frame-top-clearance,0px));}
 .dsh-nb-treeTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;}
@@ -2125,6 +2230,9 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:calc(40px + var(--dsh
 }
 @media (max-width:760px){
 .dsh-nb-page{flex-direction:column;}
+.dsh-nb-treePane{width:100%;max-width:none;border-right:0;border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-treeResizer{display:none;}
+.dsh-nb-rail{flex-direction:row;justify-content:flex-start;width:100%;height:36px;padding:4px 10px;border-right:0;border-bottom:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-tree{width:100%;max-height:42%;border-right:0;border-bottom:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-treeHead{padding-top:10px;}
 html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(10px + var(--dsh-frame-top-clearance,0px));}

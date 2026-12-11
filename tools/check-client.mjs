@@ -204,6 +204,30 @@ if (typeof stored === 'string') {
     problems.push(`the stored notebook seed is not JSON: ${error.message}`);
   }
 }
+const injected = typeof main?.options.inject === 'function' ? main.options.inject() : {};
+const store = injected.notebook;
+check(store !== undefined && typeof store.getSnapshot === 'function', 'the main slot does not inject the notebook store');
+if (store !== undefined) {
+  const snapshot = store.getSnapshot();
+  check(snapshot.treeCollapsed === false, 'the notebook contents should start expanded');
+  check(snapshot.treeWidth === 272, `the default contents width is ${snapshot.treeWidth}, expected 272`);
+  store.setTreeCollapsed(true);
+  store.setTreeWidth(340);
+  check(store.getSnapshot().treeCollapsed === true, 'setTreeCollapsed did not update the snapshot');
+  check(store.getSnapshot().treeWidth === 340, 'setTreeWidth did not update the snapshot');
+  store.flush();
+  try {
+    const saved = JSON.parse(storage.get('dsh.notebook.v1'));
+    check(saved.ui.treeCollapsed === true, 'the collapsed contents state was not persisted');
+    check(saved.ui.treeWidth === 340, 'the contents width was not persisted');
+  } catch (error) {
+    problems.push(`the persisted notebook settings are not JSON: ${error.message}`);
+  }
+  store.setTreeCollapsed(false);
+  store.setTreeWidth(272);
+  store.flush();
+}
+
 for (const cleanup of cleanups.reverse()) {
   try {
     cleanup();
@@ -217,4 +241,4 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-console.log('check-client: ok (loader, externals, services, slots, styles, seed)');
+console.log('check-client: ok (loader, externals, services, slots, styles, seed, contents settings)');

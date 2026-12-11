@@ -1,6 +1,6 @@
 {
   "name": "dsh-notebook",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Notebook entry for DeepSeek Harness: folders, Markdown notes and the md-editor-rt editor with live preview.",
@@ -32,7 +32,9 @@
     "react-dom": "18.3.1"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,

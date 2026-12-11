@@ -1,6 +1,6 @@
 {
   "name": "dsh-notebook",
-  "version": "2.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Notebook entry for DeepSeek Harness: folders, Markdown notes and a TipTap WYSIWYG editor with a Markdown source mode.",

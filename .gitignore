@@ -1,0 +1,8 @@
+node_modules/
+*.tgz
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*
+
+# 本機建置快取
+.pnpm-store/

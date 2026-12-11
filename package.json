@@ -1,0 +1,46 @@
+{
+  "name": "dsh-notebook",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Notebook entry for DeepSeek Harness: folders, Markdown notes and the md-editor-rt editor with live preview.",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node tools/verify-bundle.mjs",
+    "check": "node tools/verify-bundle.mjs && node tools/check-client.mjs && node tools/check-pack.mjs",
+    "release": "node tools/release.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "md-editor-rt": "7.1.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

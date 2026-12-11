@@ -1,0 +1,2244 @@
+/**
+ * Browser half of the notebook bundle: one left-sidebar entry that opens a
+ * root-scoped main-area page holding a folder tree beside a Markdown editor.
+ *
+ * Notes and folders are plugin-owned data kept in this app's local browser
+ * storage (`dsh.notebook.v1`), so they survive panel switches, page reloads and
+ * DSH restarts, and they never enter the session log. The editor is
+ * `md-editor-rt` (the React port of md-editor-v3): CodeMirror 6 source pane,
+ * its own formatted toolbar, live preview and shortcuts, themed with this app's
+ * color scheme. The bundle is built by `dsh-notebook-build`; React and
+ * react-dom resolve from the page's module table.
+ */
+import React from 'react';
+import { MdEditor } from 'md-editor-rt';
+import editorCss from 'md-editor-rt/lib/style.css';
+
+const h = React.createElement;
+
+function createPlugin() {
+    const NS = 'notebook';
+    const PANEL_ID = 'notebook';
+    const STORAGE_KEY = 'dsh.notebook.v1';
+    const SAVE_DELAY = 400;
+
+    const en = {
+      panel: 'Notebook',
+      title: 'Notebook',
+      subtitle: 'Organize Markdown notes in folders.',
+      newNote: 'New note',
+      newFolder: 'New folder',
+      searchPlaceholder: 'Search notes',
+      clearSearch: 'Clear search',
+      notebookRoot: 'Notebook',
+      untitledNote: 'Untitled note',
+      untitledFolder: 'New folder',
+      noteCount: 'Notes: {count}',
+      folderCount: 'Folders: {count}',
+      emptyTitle: 'Start your first note',
+      emptyHint: 'Notes are saved as Markdown. Create folders in the tree to keep related notes together.',
+      markdownHint: 'Markdown works here: # headings, **bold**, - lists, `code` and tables.',
+      folderEmptyHint: 'This folder has no notes yet.',
+      recentNotes: 'Recently updated',
+      titlePlaceholder: 'Note title',
+      editorPlaceholder: 'Write Markdown here…',
+      saving: 'Saving…',
+      savedAt: 'Saved {time}',
+      saveFailed: 'Not saved — storage is full',
+      characters: '{count} characters',
+      lines: '{count} lines',
+      updatedAt: 'Updated {time}',
+      viewEdit: 'Edit',
+      viewSplit: 'Split',
+      viewPreview: 'Preview',
+      toolBold: 'Bold',
+      toolItalic: 'Italic',
+      toolStrike: 'Strikethrough',
+      toolH1: 'Heading 1',
+      toolH2: 'Heading 2',
+      toolH3: 'Heading 3',
+      toolQuote: 'Quote',
+      toolUl: 'Bulleted list',
+      toolOl: 'Numbered list',
+      toolTask: 'Task list',
+      toolCode: 'Inline code',
+      toolCodeBlock: 'Code block',
+      toolLink: 'Link',
+      toolImage: 'Image',
+      toolTable: 'Table',
+      toolHr: 'Divider',
+      toolUndo: 'Undo',
+      toolRedo: 'Redo',
+      boldPlaceholder: 'bold text',
+      italicPlaceholder: 'italic text',
+      strikePlaceholder: 'struck text',
+      linkText: 'link text',
+      linkUrl: 'https://',
+      imageAlt: 'description',
+      imageUrl: 'https://',
+      codePlaceholder: 'code',
+      tableHeader: 'Column',
+      tableCell: 'Cell',
+      copy: 'Copy Markdown',
+      copied: 'Markdown copied',
+      copyFailed: 'Copy failed',
+      download: 'Download .md',
+      deleteNote: 'Delete note',
+      deleteFolder: 'Delete folder',
+      deleteNoteTitle: 'Delete this note?',
+      deleteNoteBody: '“{name}” will be removed. This cannot be undone.',
+      deleteFolderTitle: 'Delete this folder?',
+      deleteFolderBody: '“{name}” and {count} notes will be removed. This cannot be undone.',
+      cancel: 'Cancel',
+      confirmDelete: 'Delete',
+      rename: 'Rename',
+      addNoteHere: 'Add a note here',
+      addSubfolder: 'Add subfolder',
+      expand: 'Expand',
+      collapse: 'Collapse',
+      searchCount: 'Results: {count}',
+      searchNoResults: 'No notes match “{query}”.',
+      searchResults: 'Search results',
+      searchHint: 'Search titles and note text.',
+      storageHint: 'Notes live in this app’s local storage on this device. They are not written to sessions or files.',
+      treeLabel: 'Notebook folders',
+      editorLabel: 'Note editor',
+      savedNotice: 'Saved',
+      deletedNotice: 'Deleted',
+      movedNotice: 'Moved',
+      moveHint: 'Drag a note onto a folder to move it.',
+      welcomeTitle: 'Getting started',
+      formattingLabel: 'Formatting',
+      viewLabel: 'View',
+      welcomeContent:
+        "# Welcome to Notebook\n\nThis is a **Markdown** note. Edit it here directly.\n\n## What you can do\n\n- Create folders in the tree to organize notes\n- Add headings, lists, tables and code from the toolbar\n- Press `⌘B` / `Ctrl+B` for bold, and `⌘S` / `Ctrl+S` to save now\n- Switch between Edit, Split and Preview views\n\n> Notes stay in this app's local storage. They are not written to session logs.\n",
+    };
+
+    const zh = {
+      panel: '笔记本',
+      title: '笔记本',
+      subtitle: '用文件夹整理 Markdown 笔记。',
+      newNote: '新增笔记',
+      newFolder: '新增文件夹',
+      searchPlaceholder: '搜索笔记',
+      clearSearch: '清除搜索',
+      notebookRoot: '笔记本',
+      untitledNote: '未命名笔记',
+      untitledFolder: '新建文件夹',
+      noteCount: '{count} 篇笔记',
+      folderCount: '{count} 个文件夹',
+      emptyTitle: '写下第一篇笔记',
+      emptyHint: '笔记以 Markdown 保存。在左侧建立文件夹，把相关笔记放在一起。',
+      markdownHint: '支持 Markdown：# 标题、**粗体**、- 列表、`代码` 与表格。',
+      folderEmptyHint: '这个文件夹还没有笔记。',
+      recentNotes: '最近更新',
+      titlePlaceholder: '笔记标题',
+      editorPlaceholder: '在这里写 Markdown…',
+      saving: '保存中…',
+      savedAt: '已保存 {time}',
+      saveFailed: '未保存：存储空间已满',
+      characters: '{count} 个字符',
+      lines: '{count} 行',
+      updatedAt: '更新于 {time}',
+      viewEdit: '编辑',
+      viewSplit: '分屏',
+      viewPreview: '预览',
+      toolBold: '粗体',
+      toolItalic: '斜体',
+      toolStrike: '删除线',
+      toolH1: '一级标题',
+      toolH2: '二级标题',
+      toolH3: '三级标题',
+      toolQuote: '引用',
+      toolUl: '无序列表',
+      toolOl: '有序列表',
+      toolTask: '待办清单',
+      toolCode: '行内代码',
+      toolCodeBlock: '代码块',
+      toolLink: '链接',
+      toolImage: '图片',
+      toolTable: '表格',
+      toolHr: '分割线',
+      toolUndo: '撤销',
+      toolRedo: '重做',
+      boldPlaceholder: '粗体文字',
+      italicPlaceholder: '斜体文字',
+      strikePlaceholder: '删除线文字',
+      linkText: '链接文字',
+      linkUrl: 'https://',
+      imageAlt: '图片说明',
+      imageUrl: 'https://',
+      codePlaceholder: '代码',
+      tableHeader: '栏',
+      tableCell: '内容',
+      copy: '复制 Markdown',
+      copied: '已复制 Markdown',
+      copyFailed: '复制失败',
+      download: '下载 .md',
+      deleteNote: '删除笔记',
+      deleteFolder: '删除文件夹',
+      deleteNoteTitle: '删除这篇笔记？',
+      deleteNoteBody: '「{name}」将被移除，此操作无法恢复。',
+      deleteFolderTitle: '删除这个文件夹？',
+      deleteFolderBody: '「{name}」及其中 {count} 篇笔记将被移除，此操作无法恢复。',
+      cancel: '取消',
+      confirmDelete: '删除',
+      rename: '重命名',
+      addNoteHere: '在这里新增笔记',
+      addSubfolder: '新增子文件夹',
+      expand: '展开',
+      collapse: '收起',
+      searchCount: '{count} 项结果',
+      searchNoResults: '没有符合「{query}」的笔记。',
+      searchResults: '搜索结果',
+      searchHint: '搜索标题与笔记内容。',
+      storageHint: '笔记保存在本机此应用的浏览器存储中，不会写入工作阶段或文件。',
+      treeLabel: '笔记本文件夹',
+      editorLabel: '笔记编辑器',
+      savedNotice: '已保存',
+      deletedNotice: '已删除',
+      movedNotice: '已移动',
+      moveHint: '把笔记拖到文件夹上即可移动。',
+      welcomeTitle: '开始使用',
+      formattingLabel: '格式工具',
+      viewLabel: '视图',
+      welcomeContent:
+        '# 欢迎使用笔记本\n\n这是一篇 **Markdown** 笔记，直接在这里编辑即可。\n\n## 可以做什么\n\n- 在左侧建立文件夹整理笔记\n- 用工具栏插入标题、列表、表格与代码\n- 按 `⌘B` / `Ctrl+B` 套用粗体，按 `⌘S` / `Ctrl+S` 立即保存\n- 切换编辑、分屏与预览视图\n\n> 笔记保存在此应用的本地存储中，不会写入工作阶段。\n',
+    };
+
+    const zhTW = {
+      panel: '筆記本',
+      title: '筆記本',
+      subtitle: '用資料夾整理 Markdown 筆記。',
+      newNote: '新增筆記',
+      newFolder: '新增資料夾',
+      searchPlaceholder: '搜尋筆記',
+      clearSearch: '清除搜尋',
+      notebookRoot: '筆記本',
+      untitledNote: '未命名筆記',
+      untitledFolder: '新增資料夾',
+      noteCount: '{count} 篇筆記',
+      folderCount: '{count} 個資料夾',
+      emptyTitle: '開始寫第一篇筆記',
+      emptyHint: '筆記以 Markdown 儲存。在左側建立資料夾，把相關筆記放在一起。',
+      markdownHint: '支援 Markdown：# 標題、**粗體**、- 清單、`程式碼` 與表格。',
+      folderEmptyHint: '這個資料夾還沒有筆記。',
+      recentNotes: '最近更新',
+      titlePlaceholder: '筆記標題',
+      editorPlaceholder: '在這裡寫 Markdown…',
+      saving: '儲存中…',
+      savedAt: '已儲存 {time}',
+      saveFailed: '未儲存：儲存空間已滿',
+      characters: '{count} 個字元',
+      lines: '{count} 行',
+      updatedAt: '更新於 {time}',
+      viewEdit: '編輯',
+      viewSplit: '分割',
+      viewPreview: '預覽',
+      toolBold: '粗體',
+      toolItalic: '斜體',
+      toolStrike: '刪除線',
+      toolH1: '一級標題',
+      toolH2: '二級標題',
+      toolH3: '三級標題',
+      toolQuote: '引用',
+      toolUl: '無序清單',
+      toolOl: '有序清單',
+      toolTask: '待辦清單',
+      toolCode: '行內程式碼',
+      toolCodeBlock: '程式碼區塊',
+      toolLink: '連結',
+      toolImage: '圖片',
+      toolTable: '表格',
+      toolHr: '分隔線',
+      toolUndo: '復原',
+      toolRedo: '重做',
+      boldPlaceholder: '粗體文字',
+      italicPlaceholder: '斜體文字',
+      strikePlaceholder: '刪除線文字',
+      linkText: '連結文字',
+      linkUrl: 'https://',
+      imageAlt: '圖片說明',
+      imageUrl: 'https://',
+      codePlaceholder: '程式碼',
+      tableHeader: '欄',
+      tableCell: '內容',
+      copy: '複製 Markdown',
+      copied: '已複製 Markdown',
+      copyFailed: '複製失敗',
+      download: '下載 .md',
+      deleteNote: '刪除筆記',
+      deleteFolder: '刪除資料夾',
+      deleteNoteTitle: '刪除這篇筆記？',
+      deleteNoteBody: '「{name}」將被移除，此操作無法復原。',
+      deleteFolderTitle: '刪除這個資料夾？',
+      deleteFolderBody: '「{name}」及其中 {count} 篇筆記將被移除，此操作無法復原。',
+      cancel: '取消',
+      confirmDelete: '刪除',
+      rename: '重新命名',
+      addNoteHere: '在這裡新增筆記',
+      addSubfolder: '新增子資料夾',
+      expand: '展開',
+      collapse: '收起',
+      searchCount: '{count} 項結果',
+      searchNoResults: '沒有符合「{query}」的筆記。',
+      searchResults: '搜尋結果',
+      searchHint: '搜尋標題與筆記內容。',
+      storageHint: '筆記保存在本機此應用程式的瀏覽器儲存空間，不會寫入工作階段或檔案。',
+      treeLabel: '筆記本資料夾',
+      editorLabel: '筆記編輯器',
+      savedNotice: '已儲存',
+      deletedNotice: '已刪除',
+      movedNotice: '已移動',
+      moveHint: '把筆記拖到資料夾上即可移動。',
+      welcomeTitle: '開始使用',
+      formattingLabel: '格式工具',
+      viewLabel: '檢視',
+      welcomeContent:
+        '# 歡迎使用筆記本\n\n這是一篇 **Markdown** 筆記，直接在這裡編輯即可。\n\n## 可以做什麼\n\n- 在左側建立資料夾整理筆記\n- 用工具列插入標題、清單、表格與程式碼\n- 按 `⌘B` / `Ctrl+B` 套用粗體，按 `⌘S` / `Ctrl+S` 立即儲存\n- 切換編輯、分割與預覽檢視\n\n> 筆記保存在此應用程式的本機儲存空間，不會寫入工作階段。\n',
+    };
+
+    /* ------------------------------------------------------------------ */
+    /* Small utilities                                                     */
+    /* ------------------------------------------------------------------ */
+
+    let uidCounter = 0;
+    function uid(prefix) {
+      uidCounter += 1;
+      return prefix + Date.now().toString(36) + '-' + uidCounter.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function activeLocale() {
+      try {
+        return (typeof document !== 'undefined' && document.documentElement.lang) || undefined;
+      } catch (error) {
+        return undefined;
+      }
+    }
+
+    function formatClock(timestamp) {
+      try {
+        return new Date(timestamp).toLocaleTimeString(activeLocale(), { hour: '2-digit', minute: '2-digit' });
+      } catch (error) {
+        return '';
+      }
+    }
+
+    function formatStamp(timestamp) {
+      try {
+        return new Date(timestamp).toLocaleString(activeLocale(), {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      } catch (error) {
+        return '';
+      }
+    }
+
+    function uniqueName(existing, base) {
+      const taken = new Set(existing);
+      if (!taken.has(base)) return base;
+      let index = 2;
+      while (taken.has(base + ' ' + index)) index += 1;
+      return base + ' ' + index;
+    }
+
+    function useSnapshot(store) {
+      const [snapshot, setSnapshot] = React.useState(() => store.getSnapshot());
+      React.useEffect(() => {
+        setSnapshot(store.getSnapshot());
+        return store.subscribe(() => setSnapshot(store.getSnapshot()));
+      }, [store]);
+      return snapshot;
+    }
+
+    function useDebouncedValue(value, delay) {
+      const [debounced, setDebounced] = React.useState(value);
+      React.useEffect(() => {
+        const timer = setTimeout(() => setDebounced(value), delay);
+        return () => clearTimeout(timer);
+      }, [value, delay]);
+      return debounced;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Persistence                                                         */
+    /* ------------------------------------------------------------------ */
+
+    /** Accept only the shapes this plugin writes; drop anything malformed and break folder cycles. */
+    function normalizeData(raw) {
+      const now = Date.now();
+      const folders = [];
+      const notes = [];
+      if (raw && Array.isArray(raw.folders)) {
+        for (const item of raw.folders) {
+          if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') continue;
+          if (folders.some((folder) => folder.id === item.id)) continue;
+          folders.push({
+            id: item.id,
+            name: item.name.slice(0, 200),
+            parentId: typeof item.parentId === 'string' ? item.parentId : null,
+            createdAt: Number(item.createdAt) || now,
+          });
+        }
+      }
+      const folderIds = new Set(folders.map((folder) => folder.id));
+      for (const folder of folders) {
+        if (folder.parentId !== null && !folderIds.has(folder.parentId)) folder.parentId = null;
+      }
+      for (const folder of folders) {
+        let cursor = folder.parentId;
+        let guard = 0;
+        while (cursor !== null && guard < 200) {
+          if (cursor === folder.id) {
+            folder.parentId = null;
+            break;
+          }
+          const parent = folders.find((candidate) => candidate.id === cursor);
+          if (!parent) {
+            folder.parentId = null;
+            break;
+          }
+          cursor = parent.parentId;
+          guard += 1;
+        }
+      }
+      if (raw && Array.isArray(raw.notes)) {
+        for (const item of raw.notes) {
+          if (!item || typeof item.id !== 'string') continue;
+          if (notes.some((note) => note.id === item.id)) continue;
+          const title = typeof item.title === 'string' && item.title.trim() !== '' ? item.title.slice(0, 200) : '';
+          notes.push({
+            id: item.id,
+            title,
+            folderId: typeof item.folderId === 'string' && folderIds.has(item.folderId) ? item.folderId : null,
+            content: typeof item.content === 'string' ? item.content : '',
+            createdAt: Number(item.createdAt) || now,
+            updatedAt: Number(item.updatedAt) || Number(item.createdAt) || now,
+          });
+        }
+      }
+      const ui = raw && raw.ui && typeof raw.ui === 'object' ? raw.ui : {};
+      const activeNoteId =
+        typeof ui.activeNoteId === 'string' && notes.some((note) => note.id === ui.activeNoteId) ? ui.activeNoteId : null;
+      const activeFolderId =
+        typeof ui.activeFolderId === 'string' && folderIds.has(ui.activeFolderId) ? ui.activeFolderId : null;
+      const expanded = {};
+      if (ui.expanded && typeof ui.expanded === 'object') {
+        for (const key of Object.keys(ui.expanded)) {
+          if (ui.expanded[key] === false) expanded[key] = false;
+        }
+      }
+      return {
+        folders,
+        notes,
+        activeNoteId,
+        activeFolderId,
+        expanded,
+        seeded: ui.seeded === true,
+        savedAt: Number(ui.savedAt) || null,
+      };
+    }
+
+    function readStoredData() {
+      try {
+        const text = window.localStorage.getItem(STORAGE_KEY);
+        if (!text) return null;
+        return JSON.parse(text);
+      } catch (error) {
+        return null;
+      }
+    }
+
+    /**
+     * Plugin-scoped notebook store: one immutable snapshot plus narrow actions.
+     * UI selection is persisted beside the data, so reopening the panel returns
+     * to the same note. Saves coalesce while typing and flush on demand.
+     */
+    function createNotebookStore() {
+      const raw = readStoredData();
+      let state = Object.assign(normalizeData(raw), {
+        query: '',
+        dirty: false,
+        saveError: null,
+      });
+      const listeners = new Set();
+      let saveTimer = null;
+      let disposed = false;
+      let seedText = null;
+
+      function emit() {
+        for (const listener of Array.from(listeners)) {
+          try {
+            listener();
+          } catch (error) {
+            console.error('notebook listener failed', error);
+          }
+        }
+      }
+
+      function persist() {
+        saveTimer = null;
+        if (disposed) return;
+        const savedAt = Date.now();
+        const payload = {
+          version: 1,
+          folders: state.folders,
+          notes: state.notes,
+          ui: {
+            activeNoteId: state.activeNoteId,
+            activeFolderId: state.activeFolderId,
+            expanded: state.expanded,
+            seeded: state.seeded,
+            savedAt,
+          },
+        };
+        let saved = false;
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          saved = true;
+        } catch (error) {
+          saved = false;
+        }
+        state = saved
+          ? Object.assign({}, state, { dirty: false, saveError: null, savedAt })
+          : Object.assign({}, state, { saveError: 'storage' });
+        emit();
+      }
+
+      function commit(patch) {
+        state = Object.assign({}, state, patch);
+        emit();
+        if (saveTimer === null) saveTimer = setTimeout(persist, SAVE_DELAY);
+      }
+
+      function touch(patch) {
+        commit(Object.assign({ dirty: true }, patch));
+      }
+
+      function folderById(id) {
+        return state.folders.find((folder) => folder.id === id) || null;
+      }
+
+      function noteById(id) {
+        return state.notes.find((note) => note.id === id) || null;
+      }
+
+      function expandAncestors(folderId, expanded) {
+        let cursor = folderId;
+        let guard = 0;
+        while (cursor !== null && guard < 200) {
+          expanded[cursor] = true;
+          const folder = folderById(cursor);
+          cursor = folder ? folder.parentId : null;
+          guard += 1;
+        }
+        return expanded;
+      }
+
+      function selectNote(id) {
+        const note = noteById(id);
+        if (!note) return;
+        const expanded = expandAncestors(note.folderId, Object.assign({}, state.expanded));
+        commit({ activeNoteId: note.id, activeFolderId: note.folderId, expanded });
+      }
+
+      function selectFolder(id) {
+        if (id !== null && !folderById(id)) return;
+        const expanded = expandAncestors(id, Object.assign({}, state.expanded));
+        commit({ activeFolderId: id, activeNoteId: null, expanded });
+      }
+
+      function toggleFolder(id) {
+        const expanded = Object.assign({}, state.expanded);
+        expanded[id] = expanded[id] === false;
+        commit({ expanded });
+      }
+
+      function createFolder(parentId) {
+        const parent = parentId === null || parentId === undefined ? null : parentId;
+        if (parent !== null && !folderById(parent)) return null;
+        const siblings = state.folders.filter((folder) => folder.parentId === parent);
+        const name = uniqueName(siblings.map((folder) => folder.name), seedText ? seedText.untitledFolder : 'New folder');
+        const folder = { id: uid('folder-'), name, parentId: parent, createdAt: Date.now() };
+        const expanded = expandAncestors(parent, Object.assign({}, state.expanded));
+        expanded[folder.id] = true;
+        commit({
+          folders: state.folders.concat(folder),
+          expanded,
+          activeFolderId: folder.id,
+          activeNoteId: null,
+          dirty: true,
+        });
+        return folder;
+      }
+
+      function renameFolder(id, name) {
+        const trimmed = String(name || '').trim();
+        if (trimmed === '') return;
+        commit({
+          folders: state.folders.map((folder) =>
+            folder.id === id ? Object.assign({}, folder, { name: trimmed.slice(0, 200) }) : folder,
+          ),
+          dirty: true,
+        });
+      }
+
+      function folderDescendants(id) {
+        const ids = [id];
+        let index = 0;
+        while (index < ids.length) {
+          const current = ids[index];
+          index += 1;
+          for (const folder of state.folders) {
+            if (folder.parentId === current && ids.indexOf(folder.id) === -1) ids.push(folder.id);
+          }
+        }
+        return ids;
+      }
+
+      function deleteFolder(id) {
+        const folder = folderById(id);
+        if (!folder) return;
+        const ids = folderDescendants(id);
+        const removed = new Set(ids);
+        const remainingNotes = state.notes.filter((note) => !removed.has(note.folderId));
+        const activeNoteId = remainingNotes.some((note) => note.id === state.activeNoteId) ? state.activeNoteId : null;
+        const activeFolderId =
+          state.activeFolderId !== null && removed.has(state.activeFolderId) ? folder.parentId : state.activeFolderId;
+        const expanded = Object.assign({}, state.expanded);
+        for (const removedId of ids) delete expanded[removedId];
+        commit({
+          folders: state.folders.filter((candidate) => !removed.has(candidate.id)),
+          notes: remainingNotes,
+          activeNoteId,
+          activeFolderId,
+          expanded,
+          dirty: true,
+        });
+      }
+
+      function createNote(folderId, title) {
+        const parent = folderId === null || folderId === undefined ? null : folderId;
+        if (parent !== null && !folderById(parent)) return null;
+        const siblings = state.notes.filter((note) => note.folderId === parent);
+        const base = seedText ? seedText.untitledNote : 'Untitled note';
+        const name = uniqueName(siblings.map((note) => note.title), title || base);
+        const now = Date.now();
+        const note = { id: uid('note-'), title: name.slice(0, 200), folderId: parent, content: '', createdAt: now, updatedAt: now };
+        const expanded = expandAncestors(parent, Object.assign({}, state.expanded));
+        commit({
+          notes: [note].concat(state.notes),
+          expanded,
+          activeNoteId: note.id,
+          activeFolderId: parent,
+          dirty: true,
+        });
+        return note;
+      }
+
+      function renameNote(id, title) {
+        const trimmed = String(title || '').trim();
+        if (trimmed === '') return;
+        commit({
+          notes: state.notes.map((note) =>
+            note.id === id ? Object.assign({}, note, { title: trimmed.slice(0, 200) }) : note,
+          ),
+          dirty: true,
+        });
+      }
+
+      function updateNoteContent(id, content) {
+        const now = Date.now();
+        commit({
+          notes: state.notes.map((note) =>
+            note.id === id ? Object.assign({}, note, { content, updatedAt: now }) : note,
+          ),
+          dirty: true,
+        });
+      }
+
+      function selectNextNote(afterId, folderId) {
+        const pool = state.notes
+          .filter((note) => note.folderId === folderId && note.id !== afterId)
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+        const fallback = state.notes.filter((note) => note.id !== afterId).sort((a, b) => b.updatedAt - a.updatedAt);
+        return pool.length ? pool[0] : fallback.length ? fallback[0] : null;
+      }
+
+      function deleteNote(id) {
+        const note = noteById(id);
+        if (!note) return;
+        const next = selectNextNote(id, note.folderId);
+        commit({
+          notes: state.notes.filter((candidate) => candidate.id !== id),
+          activeNoteId: next ? next.id : null,
+          activeFolderId: next ? next.folderId : note.folderId,
+          dirty: true,
+        });
+      }
+
+      function moveNote(id, folderId) {
+        const note = noteById(id);
+        if (!note || note.folderId === folderId) return false;
+        if (folderId !== null && !folderById(folderId)) return false;
+        const expanded = expandAncestors(folderId, Object.assign({}, state.expanded));
+        commit({
+          notes: state.notes.map((candidate) =>
+            candidate.id === id ? Object.assign({}, candidate, { folderId, updatedAt: Date.now() }) : candidate,
+          ),
+          expanded,
+          activeFolderId: folderId,
+          dirty: true,
+        });
+        return true;
+      }
+
+      function setQuery(query) {
+        state = Object.assign({}, state, { query: String(query || '') });
+        emit();
+      }
+
+      function ensureSeed(seed) {
+        if (raw !== null || state.notes.length > 0 || state.seeded) return;
+        const now = Date.now();
+        const note = {
+          id: uid('note-'),
+          title: seed.noteTitle,
+          folderId: null,
+          content: seed.content,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state = Object.assign({}, state, {
+          notes: [note],
+          activeNoteId: note.id,
+          activeFolderId: null,
+          seeded: true,
+          dirty: false,
+        });
+        emit();
+        persist();
+      }
+
+      function onStorage(event) {
+        if (event.key !== STORAGE_KEY || !event.newValue) return;
+        let parsed = null;
+        try {
+          parsed = JSON.parse(event.newValue);
+        } catch (error) {
+          return;
+        }
+        const next = normalizeData(parsed);
+        const activeNoteId = next.notes.some((note) => note.id === state.activeNoteId) ? state.activeNoteId : next.activeNoteId;
+        state = Object.assign({}, state, next, {
+          activeNoteId,
+          query: state.query,
+          dirty: false,
+          saveError: null,
+        });
+        emit();
+      }
+
+      function flush() {
+        if (saveTimer !== null) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        persist();
+        return state.saveError === null;
+      }
+
+      function dispose() {
+        if (disposed) return;
+        if (saveTimer !== null) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        persist();
+        disposed = true;
+        try {
+          window.removeEventListener('storage', onStorage);
+        } catch (error) {
+          /* no window during teardown */
+        }
+      }
+
+      try {
+        window.addEventListener('storage', onStorage);
+      } catch (error) {
+        /* storage events are optional */
+      }
+
+      return {
+        getSnapshot: () => state,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+        setSeedText: (text) => {
+          seedText = text;
+        },
+        ensureSeed,
+        selectNote,
+        selectFolder,
+        toggleFolder,
+        createFolder,
+        renameFolder,
+        deleteFolder,
+        createNote,
+        renameNote,
+        updateNoteContent,
+        deleteNote,
+        moveNote,
+        setQuery,
+        flush,
+        dispose,
+      };
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Icons and small controls                                            */
+    /* ------------------------------------------------------------------ */
+
+    const ICONS = {
+      chevron: ['M9.5 6.5l5.5 5.5-5.5 5.5'],
+      folder: ['M3.4 7.7a2 2 0 0 1 2-2h3.4l1.9 2.1h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5.4a2 2 0 0 1-2-2z'],
+      note: [
+        'M6.6 3.9h7l4.2 4.2v11.5a1 1 0 0 1-1 1H6.6a1 1 0 0 1-1-1V4.9a1 1 0 0 1 1-1z',
+        'M13.4 4v4.3h4.3',
+        'M8.4 12h6.9',
+        'M8.4 15.3h6.9',
+        'M8.4 18.3h4.4',
+      ],
+      plus: ['M12 5.5v13', 'M5.5 12h13'],
+      close: ['M6.6 6.6l10.8 10.8', 'M17.4 6.6L6.6 17.4'],
+      trash: ['M4.8 7h14.4', 'M9.5 7V4.9h5V7', 'M6.7 7l1 12.4h8.6l1-12.4', 'M10.4 10.7v5.9', 'M13.6 10.7v5.9'],
+      search: ['M10.8 4.9a6 6 0 1 1 0 12 6 6 0 0 1 0-12z', 'M15.8 15.8l4.2 4.2'],
+      pencil: ['M4.2 19.8h4L20 8.2l-4-4L4.2 16z', 'M13.6 5.6l4 4'],
+      download: ['M12 4.2v9.9', 'M8.2 10.5l3.8 3.8 3.8-3.8', 'M5 19.3h14'],
+      copy: [
+        'M8.6 8.4h9.9a1 1 0 0 1 1 1v9.9a1 1 0 0 1-1 1H8.6a1 1 0 0 1-1-1V9.4a1 1 0 0 1 1-1z',
+        'M5.6 15.4h-.9a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1h9.9a1 1 0 0 1 1 1v.9',
+      ],
+      edit: ['M4.6 19.4h14.8'],
+      split: ['M4.2 5.6h15.6v12.8H4.2z', 'M12 5.6v12.8'],
+      eye: [
+        'M2.9 12S6.3 6 12 6s9.1 6 9.1 6-3.4 6-9.1 6-9.1-6-9.1-6z',
+        'M12 9.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z',
+      ],
+      bold: ['M7.2 5.2h5.2a3.3 3.3 0 0 1 0 6.6H7.2z', 'M7.2 11.8h6a3.5 3.5 0 0 1 0 7H7.2z'],
+      italic: ['M10.4 5.2h6.4', 'M7.2 18.8h6.4', 'M14 5.2l-4 13.6'],
+      strike: [
+        'M5.2 12h13.6',
+        'M8.4 8.6a3.6 3.6 0 0 1 6.6 1.5c0 1.6-1.3 2.4-2.9 2.4',
+        'M15.6 15.4a3.6 3.6 0 0 1-6.6-1.5',
+      ],
+      quote: ['M5.2 6.4v11.2', 'M9.2 8.4h9.6', 'M9.2 12h9.6', 'M9.2 15.6h6.6'],
+      ul: ['M9.2 6.6h10.4', 'M9.2 12h10.4', 'M9.2 17.4h10.4', 'M4.6 6.6h.01', 'M4.6 12h.01', 'M4.6 17.4h.01'],
+      task: ['M4 5.8h16v12.4H4z', 'M7.4 12l2.9 2.9 5.9-6.4'],
+      code: ['M9 7.6l-4.4 4.4L9 16.4', 'M15 7.6l4.4 4.4-4.4 4.4'],
+      codeblock: ['M4 5.8h16v12.4H4z', 'M10 10.2l-2.2 1.8 2.2 1.8', 'M14 10.2l2.2 1.8-2.2 1.8'],
+      link: [
+        'M10.4 13.6a3.6 3.6 0 0 0 5.1 0l2.8-2.8a3.6 3.6 0 0 0-5.1-5.1l-1 1',
+        'M13.6 10.4a3.6 3.6 0 0 0-5.1 0l-2.8 2.8a3.6 3.6 0 0 0 5.1 5.1l1-1',
+      ],
+      image: [
+        'M4 5.8h16v12.4H4z',
+        'M7.6 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z',
+        'M4.4 17.2l4.5-4.5 3.4 3.4 2.9-2.9 4.4 4.4',
+      ],
+      table: ['M4 5.8h16v12.4H4z', 'M4 10.2h16', 'M4 14.6h16', 'M10 5.8v12.4'],
+      hr: ['M4.6 12h14.8'],
+      undo: ['M8.2 6.8L4.2 10.8l4 4', 'M4.2 10.8h9.2a5 5 0 0 1 0 10h-2.6'],
+      redo: ['M15.8 6.8l4 4-4 4', 'M19.8 10.8h-9.2a5 5 0 0 0 0 10h2.6'],
+    };
+
+    function Icon({ name, size, className }) {
+      const paths = ICONS[name] || [];
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          className,
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        paths.map((path) =>
+          h('path', {
+            key: path,
+            d: path,
+            stroke: 'currentColor',
+            strokeWidth: 1.8,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+          }),
+        ),
+      );
+    }
+
+    function IconButton({ label, onClick, disabled, className, icon, size, children }) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'dsh-nb-iconBtn' + (className ? ' ' + className : ''),
+          onClick,
+          disabled,
+          title: label,
+          'aria-label': label,
+        },
+        icon ? h(Icon, { name: icon, size: size || 16 }) : children,
+      );
+    }
+
+    function TextButton({ label, onClick, variant, disabled, children }) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'dsh-nb-btn' + (variant ? ' dsh-nb-btn-' + variant : ''),
+          onClick,
+          disabled,
+        },
+        children || label,
+      );
+    }
+
+    function ConfirmDialog({ title, body, confirmLabel, cancelLabel, onConfirm, onCancel }) {
+      const cancelRef = React.useRef(null);
+      const confirmRef = React.useRef(null);
+      const titleIdRef = React.useRef('dsh-nb-dialog-title-' + Math.random().toString(36).slice(2, 8));
+      React.useEffect(() => {
+        const previous = document.activeElement;
+        const node = cancelRef.current;
+        if (node !== null) node.focus();
+        return () => {
+          if (previous !== null && typeof previous.focus === 'function' && document.contains(previous)) {
+            previous.focus();
+          }
+        };
+      }, []);
+      const handleKeyDown = (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const first = cancelRef.current;
+        const last = confirmRef.current;
+        if (first === null || last === null) return;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+      return h(
+        'div',
+        {
+          className: 'dsh-nb-overlay',
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) onCancel();
+          },
+        },
+        h(
+          'div',
+          {
+            className: 'dsh-nb-dialog',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': titleIdRef.current,
+            onKeyDown: handleKeyDown,
+          },
+          h('h2', { className: 'dsh-nb-dialogTitle', id: titleIdRef.current }, title),
+          h('p', { className: 'dsh-nb-dialogBody' }, body),
+          h(
+            'div',
+            { className: 'dsh-nb-dialogActions' },
+            h(
+              'button',
+              {
+                type: 'button',
+                ref: cancelRef,
+                className: 'dsh-nb-btn',
+                onClick: onCancel,
+              },
+              cancelLabel,
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                ref: confirmRef,
+                className: 'dsh-nb-btn dsh-nb-btn-danger',
+                onClick: onConfirm,
+              },
+              confirmLabel,
+            ),
+          ),
+        ),
+      );
+    }
+
+    function RenameInput({ initial, label, onCommit, onCancel }) {
+      const [value, setValue] = React.useState(initial);
+      const inputRef = React.useRef(null);
+      const cancelledRef = React.useRef(false);
+      React.useEffect(() => {
+        const node = inputRef.current;
+        if (node !== null) {
+          node.focus();
+          node.select();
+        }
+      }, []);
+      const commit = () => {
+        if (cancelledRef.current) return;
+        const trimmed = value.trim();
+        if (trimmed === '' || trimmed === initial) onCancel();
+        else onCommit(trimmed);
+      };
+      return h('input', {
+        ref: inputRef,
+        type: 'text',
+        className: 'dsh-nb-renameInput',
+        value,
+        'aria-label': label,
+        spellCheck: false,
+        onClick: (event) => event.stopPropagation(),
+        onChange: (event) => setValue(event.target.value),
+        onBlur: commit,
+        onKeyDown: (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commit();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            cancelledRef.current = true;
+            onCancel();
+          }
+        },
+      });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Folder tree                                                         */
+    /* ------------------------------------------------------------------ */
+
+    function compareNames(a, b) {
+      return a.name.localeCompare(b.name);
+    }
+
+    function notesInFolder(state, folderId) {
+      return state.notes
+        .filter((note) => note.folderId === folderId)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+
+    function folderPath(state, folderId) {
+      const byId = new Map(state.folders.map((folder) => [folder.id, folder]));
+      const parts = [];
+      let cursor = folderId;
+      let guard = 0;
+      while (cursor !== null && byId.has(cursor) && guard < 200) {
+        const folder = byId.get(cursor);
+        parts.unshift(folder.name);
+        cursor = folder.parentId;
+        guard += 1;
+      }
+      return parts.join(' / ');
+    }
+
+    function searchNotes(state, query) {
+      const needle = query.trim().toLowerCase();
+      if (needle === '') return [];
+      return state.notes
+        .filter(
+          (note) =>
+            note.title.toLowerCase().indexOf(needle) !== -1 || note.content.toLowerCase().indexOf(needle) !== -1,
+        )
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+
+    function NotebookTree(props) {
+      const {
+        state,
+        t,
+        renamingId,
+        onSelectNote,
+        onSelectFolder,
+        onToggleFolder,
+        onNewNote,
+        onNewFolder,
+        onStartRename,
+        onEndRename,
+        onDeleteNote,
+        onDeleteFolder,
+        onMoveNote,
+        onQuery,
+      } = props;
+      const [dropTarget, setDropTarget] = React.useState('__none__');
+      const rootOpen = state.expanded.root !== false;
+      const query = state.query;
+
+      const isNoteDrag = (event) => {
+        const types = event.dataTransfer ? Array.from(event.dataTransfer.types) : [];
+        return types.indexOf('application/x-dsh-notebook-note') !== -1;
+      };
+
+      const dropProps = (targetId) => ({
+        onDragOver: (event) => {
+          if (!isNoteDrag(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+          setDropTarget(targetId);
+        },
+        onDragLeave: (event) => {
+          if (event.currentTarget.contains(event.relatedTarget)) return;
+          setDropTarget((current) => (current === targetId ? '__none__' : current));
+        },
+        onDrop: (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setDropTarget('__none__');
+          const noteId = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
+          if (noteId !== '' && state.notes.some((note) => note.id === noteId)) onMoveNote(noteId, targetId);
+        },
+      });
+
+      const noteRow = (note, depth) => {
+        const active = state.activeNoteId === note.id;
+        return h(
+          'div',
+          {
+            key: note.id,
+            role: 'treeitem',
+            tabIndex: 0,
+            'aria-selected': active,
+            className: 'dsh-nb-row dsh-nb-noteRow' + (active ? ' isActive' : ''),
+            style: { paddingLeft: 6 + depth * 13 },
+            title: (note.title === '' ? t('untitledNote') : note.title) + ' — ' + t('moveHint'),
+            draggable: true,
+            onClick: () => onSelectNote(note.id),
+            onKeyDown: (event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onSelectNote(note.id);
+              }
+            },
+            onDragStart: (event) => {
+              if (!event.dataTransfer) return;
+              event.dataTransfer.setData('application/x-dsh-notebook-note', note.id);
+              event.dataTransfer.setData('text/plain', note.id);
+              event.dataTransfer.effectAllowed = 'move';
+            },
+          },
+          h('span', { className: 'dsh-nb-noteGlyph' }, h(Icon, { name: 'note', size: 14 })),
+          h('span', { className: 'dsh-nb-rowLabel' }, note.title === '' ? t('untitledNote') : note.title),
+          h(
+            'span',
+            { className: 'dsh-nb-rowActions' },
+            h(IconButton, {
+              label: t('deleteNote'),
+              icon: 'trash',
+              size: 14,
+              onClick: (event) => {
+                event.stopPropagation();
+                onDeleteNote(note);
+              },
+            }),
+          ),
+        );
+      };
+
+      const folderRow = (folder, depth) => {
+        const children = state.folders.filter((candidate) => candidate.parentId === folder.id).sort(compareNames);
+        const notes = notesInFolder(state, folder.id);
+        const open = state.expanded[folder.id] !== false;
+        const active = state.activeFolderId === folder.id && state.activeNoteId === null;
+        const renaming = renamingId === folder.id;
+        return h(
+          'li',
+          { key: folder.id, role: 'none', className: 'dsh-nb-treeItem' },
+          h(
+            'div',
+            Object.assign(
+              {
+                role: 'treeitem',
+                tabIndex: 0,
+                'aria-expanded': open,
+                'aria-selected': active,
+                className:
+                  'dsh-nb-row' +
+                  (active ? ' isActive' : '') +
+                  (dropTarget === folder.id ? ' isDrop' : ''),
+                style: { paddingLeft: 6 + depth * 13 },
+                onClick: () => onSelectFolder(folder.id),
+                onKeyDown: (event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelectFolder(folder.id);
+                  } else if (event.key === 'ArrowRight' && !open) {
+                    event.preventDefault();
+                    onToggleFolder(folder.id);
+                  } else if (event.key === 'ArrowLeft' && open) {
+                    event.preventDefault();
+                    onToggleFolder(folder.id);
+                  }
+                },
+              },
+              dropProps(folder.id),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsh-nb-chevron' + (open ? ' isOpen' : ''),
+                tabIndex: -1,
+                'aria-label': open ? t('collapse') : t('expand'),
+                onClick: (event) => {
+                  event.stopPropagation();
+                  onToggleFolder(folder.id);
+                },
+              },
+              h(Icon, { name: 'chevron', size: 13 }),
+            ),
+            h(Icon, { name: 'folder', size: 15, className: 'dsh-nb-folderGlyph' }),
+            renaming
+              ? h(RenameInput, {
+                  initial: folder.name,
+                  label: t('rename'),
+                  onCommit: (value) => onEndRename(folder.id, value),
+                  onCancel: () => onEndRename(folder.id, null),
+                })
+              : h('span', { className: 'dsh-nb-rowLabel' }, folder.name),
+            h('span', { className: 'dsh-nb-rowMeta' }, notes.length === 0 ? '' : String(notes.length)),
+            h(
+              'span',
+              { className: 'dsh-nb-rowActions' },
+              h(IconButton, {
+                label: t('addNoteHere'),
+                icon: 'plus',
+                size: 14,
+                onClick: (event) => {
+                  event.stopPropagation();
+                  onNewNote(folder.id);
+                },
+              }),
+              h(IconButton, {
+                label: t('rename'),
+                icon: 'pencil',
+                size: 14,
+                onClick: (event) => {
+                  event.stopPropagation();
+                  onStartRename(folder.id);
+                },
+              }),
+              h(IconButton, {
+                label: t('deleteFolder'),
+                icon: 'trash',
+                size: 14,
+                onClick: (event) => {
+                  event.stopPropagation();
+                  onDeleteFolder(folder);
+                },
+              }),
+            ),
+          ),
+          open
+            ? h(
+                'ul',
+                { role: 'group', className: 'dsh-nb-treeGroup' },
+                children.map((child) => folderRow(child, depth + 1)),
+                notes.map((note) => h('li', { key: note.id, role: 'none' }, noteRow(note, depth + 1))),
+              )
+            : null,
+        );
+      };
+
+      const results = query.trim() === '' ? null : searchNotes(state, query);
+      const rootNotes = notesInFolder(state, null);
+
+      const content =
+        results !== null
+          ? results.length === 0
+            ? h(
+                'div',
+                { className: 'dsh-nb-treeEmpty' },
+                h('p', null, t('searchNoResults', { query: query.trim() })),
+                h('p', { className: 'dsh-nb-hint' }, t('searchHint')),
+              )
+            : h(
+                'div',
+                { className: 'dsh-nb-results', role: 'tree', 'aria-label': t('searchResults') },
+                h('p', { className: 'dsh-nb-resultsHead' }, t('searchCount', { count: results.length })),
+                results.map((note) =>
+                  h(
+                    'div',
+                    {
+                      key: note.id,
+                      role: 'treeitem',
+                      tabIndex: 0,
+                      'aria-selected': state.activeNoteId === note.id,
+                      className: 'dsh-nb-row dsh-nb-resultRow' + (state.activeNoteId === note.id ? ' isActive' : ''),
+                      style: { paddingLeft: 8 },
+                      onClick: () => onSelectNote(note.id),
+                      onKeyDown: (event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          onSelectNote(note.id);
+                        }
+                      },
+                    },
+                    h('span', { className: 'dsh-nb-noteGlyph' }, h(Icon, { name: 'note', size: 14 })),
+                    h(
+                      'span',
+                      { className: 'dsh-nb-resultBody' },
+                      h('span', { className: 'dsh-nb-rowLabel' }, note.title === '' ? t('untitledNote') : note.title),
+                      h(
+                        'span',
+                        { className: 'dsh-nb-resultPath' },
+                        note.folderId === null ? t('notebookRoot') : folderPath(state, note.folderId),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+          : h(
+              'ul',
+              { role: 'tree', className: 'dsh-nb-treeList', 'aria-label': t('treeLabel') },
+              h(
+                'li',
+                { role: 'none', className: 'dsh-nb-treeItem' },
+                h(
+                  'div',
+                  Object.assign(
+                    {
+                      role: 'treeitem',
+                      tabIndex: 0,
+                      'aria-expanded': rootOpen,
+                      'aria-selected': state.activeFolderId === null && state.activeNoteId === null,
+                      className:
+                        'dsh-nb-row dsh-nb-rootRow' +
+                        (state.activeFolderId === null && state.activeNoteId === null ? ' isActive' : '') +
+                        (dropTarget === null ? ' isDrop' : ''),
+                      style: { paddingLeft: 6 },
+                      onClick: () => onSelectFolder(null),
+                      onKeyDown: (event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          onSelectFolder(null);
+                        } else if (event.key === 'ArrowRight' && !rootOpen) {
+                          event.preventDefault();
+                          onToggleFolder('root');
+                        } else if (event.key === 'ArrowLeft' && rootOpen) {
+                          event.preventDefault();
+                          onToggleFolder('root');
+                        }
+                      },
+                    },
+                    dropProps(null),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-nb-chevron' + (rootOpen ? ' isOpen' : ''),
+                      tabIndex: -1,
+                      'aria-label': rootOpen ? t('collapse') : t('expand'),
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        onToggleFolder('root');
+                      },
+                    },
+                    h(Icon, { name: 'chevron', size: 13 }),
+                  ),
+                  h(Icon, { name: 'folder', size: 15, className: 'dsh-nb-folderGlyph' }),
+                  h('span', { className: 'dsh-nb-rowLabel' }, t('notebookRoot')),
+                  h('span', { className: 'dsh-nb-rowMeta' }, state.notes.length === 0 ? '' : String(state.notes.length)),
+                  h(
+                    'span',
+                    { className: 'dsh-nb-rowActions' },
+                    h(IconButton, {
+                      label: t('addNoteHere'),
+                      icon: 'plus',
+                      size: 14,
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        onNewNote(null);
+                      },
+                    }),
+                    h(IconButton, {
+                      label: t('newFolder'),
+                      icon: 'folder',
+                      size: 14,
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        onNewFolder(state.activeFolderId);
+                      },
+                    }),
+                  ),
+                ),
+                rootOpen
+                  ? h(
+                      'ul',
+                      { role: 'group', className: 'dsh-nb-treeGroup' },
+                      state.folders
+                        .filter((folder) => folder.parentId === null)
+                        .sort(compareNames)
+                        .map((folder) => folderRow(folder, 1)),
+                      rootNotes.map((note) => h('li', { key: note.id, role: 'none' }, noteRow(note, 1))),
+                    )
+                  : null,
+              ),
+            );
+
+      return h(
+        'aside',
+        { className: 'dsh-nb-tree', 'aria-label': t('treeLabel') },
+        h(
+          'div',
+          { className: 'dsh-nb-treeHead' },
+          h(
+            'div',
+            { className: 'dsh-nb-treeTitleRow' },
+            h('h1', { className: 'dsh-nb-treeTitle' }, t('title')),
+            h(
+              'div',
+              { className: 'dsh-nb-treeActions' },
+              h(IconButton, {
+                label: t('newNote'),
+                icon: 'plus',
+                size: 16,
+                onClick: () => onNewNote(state.activeFolderId),
+              }),
+              h(IconButton, {
+                label: t('newFolder'),
+                icon: 'folder',
+                size: 16,
+                onClick: () => onNewFolder(state.activeFolderId),
+              }),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-search' },
+            h(Icon, { name: 'search', size: 14, className: 'dsh-nb-searchIcon' }),
+            h('input', {
+              type: 'text',
+              className: 'dsh-nb-searchInput',
+              value: query,
+              placeholder: t('searchPlaceholder'),
+              'aria-label': t('searchPlaceholder'),
+              spellCheck: false,
+              onChange: (event) => onQuery(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Escape' && query !== '') {
+                  event.preventDefault();
+                  onQuery('');
+                }
+              },
+            }),
+            query === ''
+              ? null
+              : h(IconButton, {
+                  label: t('clearSearch'),
+                  icon: 'close',
+                  size: 13,
+                  className: 'dsh-nb-searchClear',
+                  onClick: () => onQuery(''),
+                }),
+          ),
+        ),
+        h('div', { className: 'dsh-nb-treeScroll' }, content),
+        h(
+          'div',
+          { className: 'dsh-nb-treeFoot' },
+          h('span', null, t('noteCount', { count: state.notes.length })),
+          h('span', null, t('folderCount', { count: state.folders.length })),
+        ),
+      );
+    }
+
+    function saveStateLabel(state, t) {
+      if (state.saveError !== null) return t('saveFailed');
+      if (state.dirty) return t('saving');
+      if (state.savedAt === null) return '';
+      return t('savedAt', { time: formatClock(state.savedAt) });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Note editor                                                         */
+    /* ------------------------------------------------------------------ */
+
+    const EDITOR_TOOLBARS = [
+      'bold',
+      'underline',
+      'italic',
+      'strikeThrough',
+      'title',
+      '-',
+      'quote',
+      'unorderedList',
+      'orderedList',
+      'task',
+      '-',
+      'codeRow',
+      'code',
+      'link',
+      'image',
+      'table',
+      '-',
+      'revoke',
+      'next',
+      '=',
+      'preview',
+      'previewOnly',
+      'catalog',
+      'save',
+    ];
+
+    function excerpt(content) {
+      const line = String(content || '')
+        .replace(/\r/g, '')
+        .split('\n')
+        .find((candidate) => candidate.trim() !== '');
+      if (line === undefined) return '';
+      return line
+        .replace(/^#{1,6}\s+/, '')
+        .replace(/[*_`>~]/g, '')
+        .trim()
+        .slice(0, 90);
+    }
+
+    function safeFileName(title) {
+      const cleaned = String(title || '').replace(/[\\/:*?"<>|]/g, ' ').trim();
+      return (cleaned === '' ? 'note' : cleaned).slice(0, 80);
+    }
+
+    function downloadMarkdown(note) {
+      try {
+        const blob = new Blob([note.content], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = safeFileName(note.title) + '.md';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    /** md-editor only ships Chinese and English interface dictionaries. */
+    function editorLanguage() {
+      return /^zh/i.test(activeLocale() || '') ? 'zh-CN' : 'en-US';
+    }
+
+    function NoteEditor(props) {
+      const { note, store, t, state, themeMode, autoFocusTitle, onNotice, onDelete, onTitleFocused, onSaveNow } = props;
+      const [titleDraft, setTitleDraft] = React.useState(note.title);
+      const titleRef = React.useRef(null);
+      const hostRef = React.useRef(null);
+
+      React.useEffect(() => {
+        if (!autoFocusTitle) return;
+        const node = titleRef.current;
+        if (node !== null) {
+          node.focus();
+          node.select();
+        }
+        if (onTitleFocused) onTitleFocused();
+        // Mount-time request only: the editor remounts per note, so a later
+        // selection must not steal focus into the title field.
+      }, []);
+
+      const focusEditor = () => {
+        const host = hostRef.current;
+        if (host === null) return;
+        const content = host.querySelector('.cm-content');
+        if (content !== null) {
+          content.focus();
+          return;
+        }
+        const fallback = host.querySelector('textarea');
+        if (fallback !== null) fallback.focus();
+      };
+
+      const commitTitle = () => {
+        const trimmed = titleDraft.trim();
+        if (trimmed === '') {
+          const fallback = t('untitledNote');
+          setTitleDraft(fallback);
+          store.renameNote(note.id, fallback);
+          return;
+        }
+        if (trimmed !== note.title) store.renameNote(note.id, trimmed);
+      };
+
+      const copyMarkdown = async () => {
+        try {
+          await navigator.clipboard.writeText(note.content);
+          onNotice(t('copied'));
+        } catch (error) {
+          onNotice(t('copyFailed'));
+        }
+      };
+
+      const content = note.content;
+      const characters = content.replace(/\s/g, '').length;
+      const lineCount = content === '' ? 1 : content.split('\n').length;
+
+      return h(
+        'div',
+        { className: 'dsh-nb-editor', 'aria-label': t('editorLabel') },
+        h(
+          'header',
+          { className: 'dsh-nb-editorHead' },
+          h('input', {
+            ref: titleRef,
+            type: 'text',
+            className: 'dsh-nb-titleInput',
+            value: titleDraft,
+            placeholder: t('titlePlaceholder'),
+            'aria-label': t('titlePlaceholder'),
+            spellCheck: false,
+            onChange: (event) => {
+              setTitleDraft(event.target.value);
+              if (event.target.value.trim() !== '') store.renameNote(note.id, event.target.value);
+            },
+            onBlur: commitTitle,
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                focusEditor();
+              }
+            },
+          }),
+          h(
+            'div',
+            { className: 'dsh-nb-editorMeta' },
+            h('span', null, t('updatedAt', { time: formatStamp(note.updatedAt) })),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-editorActions' },
+            h(IconButton, { label: t('copy'), icon: 'copy', size: 15, onClick: copyMarkdown }),
+            h(IconButton, { label: t('download'), icon: 'download', size: 15, onClick: () => downloadMarkdown(note) }),
+            h(IconButton, {
+              label: t('deleteNote'),
+              icon: 'trash',
+              size: 15,
+              className: 'isDanger',
+              onClick: () => onDelete(note),
+            }),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'dsh-nb-editorBody' },
+          h(
+            'div',
+            { className: 'dsh-nb-mdeditorHost', ref: hostRef },
+            h(MdEditor, {
+              value: note.content,
+              onChange: (value) => {
+                if (value === note.content) return;
+                store.updateNoteContent(note.id, value);
+              },
+              theme: themeMode,
+              language: editorLanguage(),
+              previewTheme: 'github',
+              codeTheme: 'atom',
+              id: 'dsh-nb-md-' + note.id,
+              className: 'dsh-nb-mdeditor',
+              placeholder: t('editorPlaceholder'),
+              toolbars: EDITOR_TOOLBARS,
+              footers: [],
+              showCodeRowNumber: false,
+              noPrettier: true,
+              noMermaid: true,
+              noKatex: true,
+              noEcharts: true,
+              noUploadImg: true,
+              onSave: () => onSaveNow(),
+              style: { height: '100%' },
+            }),
+          ),
+        ),
+        h(
+          'footer',
+          { className: 'dsh-nb-status' },
+          h('span', null, t('characters', { count: characters })),
+          h('span', null, t('lines', { count: lineCount })),
+          h('span', { className: 'dsh-nb-statusSpacer' }),
+          h('span', { role: 'status', 'aria-live': 'polite' }, saveStateLabel(state, t)),
+        ),
+      );
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Landing states                                                      */
+    /* ------------------------------------------------------------------ */
+
+    function NotePreviewRow({ note, t, onOpen, path }) {
+      const text = excerpt(note.content);
+      return h(
+        'li',
+        { role: 'none' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'dsh-nb-recentItem',
+            onClick: () => onOpen(note.id),
+          },
+          h('span', { className: 'dsh-nb-recentTitle' }, note.title === '' ? t('untitledNote') : note.title),
+          text === '' ? null : h('span', { className: 'dsh-nb-recentExcerpt' }, text),
+          h(
+            'span',
+            { className: 'dsh-nb-recentMeta' },
+            path === undefined ? t('updatedAt', { time: formatStamp(note.updatedAt) }) : path,
+          ),
+        ),
+      );
+    }
+
+    function NotebookHome({ state, t, folder, onNewNote, onNewFolder, onSelectNote }) {
+      if (folder === null) {
+        const recent = state.notes.slice().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
+        const empty = state.notes.length === 0;
+        return h(
+          'div',
+          { className: 'dsh-nb-home' },
+          h(
+            'div',
+            { className: 'dsh-nb-homeInner' },
+            h('div', { className: 'dsh-nb-homeIcon' }, h(Icon, { name: 'note', size: 24 })),
+            h('h2', { className: 'dsh-nb-homeTitle' }, empty ? t('emptyTitle') : t('notebookRoot')),
+            h('p', { className: 'dsh-nb-homeText' }, empty ? t('emptyHint') : t('subtitle')),
+            empty ? h('p', { className: 'dsh-nb-hint' }, t('markdownHint')) : null,
+            h(
+              'div',
+              { className: 'dsh-nb-homeActions' },
+              h(TextButton, { variant: 'primary', label: t('newNote'), onClick: () => onNewNote(null) }),
+              h(TextButton, { label: t('newFolder'), onClick: () => onNewFolder(null) }),
+            ),
+            recent.length === 0
+              ? null
+              : h(
+                  'section',
+                  { className: 'dsh-nb-recent' },
+                  h('h3', { className: 'dsh-nb-sectionTitle' }, t('recentNotes')),
+                  h(
+                    'ul',
+                    { className: 'dsh-nb-recentList' },
+                    recent.map((note) =>
+                      h(NotePreviewRow, {
+                        key: note.id,
+                        note,
+                        t,
+                        path: note.folderId === null ? undefined : folderPath(state, note.folderId),
+                        onOpen: onSelectNote,
+                      }),
+                    ),
+                  ),
+                ),
+            h('p', { className: 'dsh-nb-hint dsh-nb-storageHint' }, t('storageHint')),
+          ),
+        );
+      }
+      const notes = state.notes
+        .filter((note) => note.folderId === folder.id)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      return h(
+        'div',
+        { className: 'dsh-nb-home' },
+        h(
+          'div',
+          { className: 'dsh-nb-homeInner' },
+          h('div', { className: 'dsh-nb-homeIcon' }, h(Icon, { name: 'folder', size: 24 })),
+          h('h2', { className: 'dsh-nb-homeTitle' }, folder.name),
+          h(
+            'p',
+            { className: 'dsh-nb-homeText' },
+            notes.length === 0 ? t('folderEmptyHint') : t('noteCount', { count: notes.length }),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-homeActions' },
+            h(TextButton, { variant: 'primary', label: t('newNote'), onClick: () => onNewNote(folder.id) }),
+            h(TextButton, { label: t('addSubfolder'), onClick: () => onNewFolder(folder.id) }),
+          ),
+          notes.length === 0
+            ? null
+            : h(
+                'section',
+                { className: 'dsh-nb-recent' },
+                h('h3', { className: 'dsh-nb-sectionTitle' }, t('recentNotes')),
+                h(
+                  'ul',
+                  { className: 'dsh-nb-recentList' },
+                  notes.map((note) => h(NotePreviewRow, { key: note.id, note, t, onOpen: onSelectNote })),
+                ),
+              ),
+          h('p', { className: 'dsh-nb-hint dsh-nb-storageHint' }, t('storageHint')),
+        ),
+      );
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Page                                                                */
+    /* ------------------------------------------------------------------ */
+
+    function NotebookPage(props) {
+      const { t, notebook: store, themeMode: themeStore } = props;
+      const state = useSnapshot(store);
+      const themeMode = useSnapshot(themeStore);
+      const [renamingFolderId, setRenamingFolderId] = React.useState(null);
+      const [confirm, setConfirm] = React.useState(null);
+      const [focusNoteId, setFocusNoteId] = React.useState(null);
+      const [notice, setNotice] = React.useState(null);
+      const noticeTimerRef = React.useRef(null);
+
+      React.useEffect(
+        () => () => {
+          if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+        },
+        [],
+      );
+
+      const saveNow = () => {
+        const saved = store.flush();
+        showNotice(saved ? t('savedNotice') : t('saveFailed'));
+      };
+
+      const showNotice = (text) => {
+        setNotice(text);
+        if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = setTimeout(() => setNotice(null), 2400);
+      };
+
+      const activeNote = state.notes.find((note) => note.id === state.activeNoteId) || null;
+      const activeFolder =
+        state.activeFolderId === null ? null : state.folders.find((folder) => folder.id === state.activeFolderId) || null;
+
+      const handleNewNote = (folderId) => {
+        const note = store.createNote(folderId === undefined ? state.activeFolderId : folderId);
+        if (note !== null) setFocusNoteId(note.id);
+      };
+
+      const handleNewFolder = (parentId) => {
+        const folder = store.createFolder(parentId === undefined ? state.activeFolderId : parentId);
+        if (folder !== null) setRenamingFolderId(folder.id);
+      };
+
+      const handleEndRename = (folderId, value) => {
+        if (value !== null) store.renameFolder(folderId, value);
+        setRenamingFolderId(null);
+      };
+
+      const requestDeleteNote = (note) => {
+        setConfirm({ kind: 'note', id: note.id, name: note.title === '' ? t('untitledNote') : note.title });
+      };
+
+      const requestDeleteFolder = (folder) => {
+        const ids = new Set([folder.id]);
+        const stack = [folder.id];
+        while (stack.length > 0) {
+          const current = stack.pop();
+          for (const candidate of state.folders) {
+            if (candidate.parentId === current && !ids.has(candidate.id)) {
+              ids.add(candidate.id);
+              stack.push(candidate.id);
+            }
+          }
+        }
+        const count = state.notes.filter((note) => ids.has(note.folderId)).length;
+        setConfirm({ kind: 'folder', id: folder.id, name: folder.name, count });
+      };
+
+      const confirmDelete = () => {
+        if (confirm === null) return;
+        if (confirm.kind === 'note') store.deleteNote(confirm.id);
+        else store.deleteFolder(confirm.id);
+        setConfirm(null);
+        showNotice(t('deletedNotice'));
+      };
+
+      const handleMoveNote = (noteId, folderId) => {
+        if (store.moveNote(noteId, folderId)) showNotice(t('movedNotice'));
+      };
+
+      return h(
+        'section',
+        {
+          className: 'dsh-nb-page',
+          'aria-label': t('title'),
+          onKeyDown: (event) => {
+            const modifier = event.metaKey || event.ctrlKey;
+            if (!modifier || event.key.toLowerCase() !== 's') return;
+            const target = event.target;
+            if (target && typeof target.closest === 'function' && target.closest('.dsh-nb-mdeditor')) return;
+            event.preventDefault();
+            saveNow();
+          },
+        },
+        h('style', null, CSS),
+        h(NotebookTree, {
+          state,
+          t,
+          renamingId: renamingFolderId,
+          onSelectNote: store.selectNote,
+          onSelectFolder: store.selectFolder,
+          onToggleFolder: store.toggleFolder,
+          onNewNote: handleNewNote,
+          onNewFolder: handleNewFolder,
+          onStartRename: setRenamingFolderId,
+          onEndRename: handleEndRename,
+          onDeleteNote: requestDeleteNote,
+          onDeleteFolder: requestDeleteFolder,
+          onMoveNote: handleMoveNote,
+          onQuery: store.setQuery,
+        }),
+        h(
+          'div',
+          { className: 'dsh-nb-main' },
+          activeNote === null
+            ? h(NotebookHome, {
+                state,
+                t,
+                folder: activeFolder,
+                onNewNote: handleNewNote,
+                onNewFolder: handleNewFolder,
+                onSelectNote: store.selectNote,
+              })
+            : h(NoteEditor, {
+                key: activeNote.id,
+                note: activeNote,
+                store,
+                t,
+                state,
+                themeMode,
+                autoFocusTitle: focusNoteId === activeNote.id,
+                onTitleFocused: () => setFocusNoteId(null),
+                onNotice: showNotice,
+                onDelete: requestDeleteNote,
+                onSaveNow: saveNow,
+              }),
+        ),
+        notice === null
+          ? null
+          : h('div', { className: 'dsh-nb-toast', role: 'status', 'aria-live': 'polite' }, notice),
+        confirm === null
+          ? null
+          : h(ConfirmDialog, {
+              title: confirm.kind === 'note' ? t('deleteNoteTitle') : t('deleteFolderTitle'),
+              body:
+                confirm.kind === 'note'
+                  ? t('deleteNoteBody', { name: confirm.name })
+                  : t('deleteFolderBody', { name: confirm.name, count: confirm.count }),
+              confirmLabel: t('confirmDelete'),
+              cancelLabel: t('cancel'),
+              onConfirm: confirmDelete,
+              onCancel: () => setConfirm(null),
+            }),
+      );
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Styles                                                              */
+    /* ------------------------------------------------------------------ */
+
+    const CSS = `
+.dsh-nb-page{position:relative;display:flex;height:100%;min-height:0;overflow:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6;}
+.dsh-nb-page :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dsh-nb-tree{display:flex;flex-direction:column;flex:none;width:272px;min-width:0;min-height:0;border-right:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
+.dsh-nb-treeHead{flex:none;display:grid;gap:10px;padding:18px 12px 10px;}
+html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(18px + var(--dsh-frame-top-clearance,0px));}
+.dsh-nb-treeTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;}
+.dsh-nb-treeTitle{margin:0;font-size:16px;line-height:24px;font-weight:600;}
+.dsh-nb-treeActions{display:flex;align-items:center;gap:2px;}
+.dsh-nb-search{display:flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);}
+.dsh-nb-search:focus-within{border-color:var(--dsw-alias-border-l2);}
+.dsh-nb-searchIcon{flex:none;}
+.dsh-nb-searchInput{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;padding:0;}
+.dsh-nb-searchInput::placeholder{color:var(--dsw-alias-label-secondary);}
+.dsh-nb-searchClear{width:20px !important;height:20px !important;flex:none;}
+.dsh-nb-treeScroll{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:2px 8px 16px;}
+.dsh-nb-treeList,.dsh-nb-treeGroup{list-style:none;margin:0;padding:0;}
+.dsh-nb-treeGroup{margin-left:5px;}
+.dsh-nb-row{display:flex;align-items:center;gap:5px;box-sizing:border-box;width:100%;min-width:0;height:30px;margin:1px 0;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;user-select:none;}
+.dsh-nb-row:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-row.isActive{background:var(--dsw-alias-interactive-bg-active);font-weight:500;}
+.dsh-nb-row.isDrop{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary);}
+.dsh-nb-rowLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-rowMeta{flex:none;font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;}
+.dsh-nb-rowActions{display:flex;flex:none;align-items:center;gap:1px;opacity:0;pointer-events:none;transition:opacity .12s ease;}
+.dsh-nb-row:hover .dsh-nb-rowActions,.dsh-nb-row:focus-within .dsh-nb-rowActions,.dsh-nb-row.isActive .dsh-nb-rowActions{opacity:1;pointer-events:auto;}
+.dsh-nb-rowActions .dsh-nb-iconBtn{width:22px;height:22px;}
+.dsh-nb-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:-3px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transform:rotate(0deg);transition:transform .12s ease;}
+.dsh-nb-chevron.isOpen{transform:rotate(90deg);}
+.dsh-nb-chevron:hover{color:var(--dsw-alias-label-primary);}
+.dsh-nb-noteGlyph,.dsh-nb-folderGlyph{flex:none;display:inline-flex;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-noteRow{padding-right:4px;}
+.dsh-nb-renameInput{flex:1;min-width:0;height:22px;padding:0 5px;border:1px solid var(--dsw-alias-brand-primary);border-radius:5px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none;}
+.dsh-nb-treeFoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-saveState{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-treeEmpty{padding:18px 10px;}
+.dsh-nb-treeEmpty p{margin:0 0 6px;font-size:13px;line-height:20px;}
+.dsh-nb-results{padding:6px 0;}
+.dsh-nb-resultsHead{margin:2px 8px 6px;font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-resultRow{height:auto;min-height:40px;padding:5px 6px;}
+.dsh-nb-resultBody{flex:1;min-width:0;display:grid;gap:1px;}
+.dsh-nb-resultPath{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;}
+.dsh-nb-editor{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;}
+.dsh-nb-editorHead{flex:none;display:flex;align-items:center;gap:12px;padding:13px 20px 8px;}
+html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--dsh-frame-top-clearance,0px));}
+.dsh-nb-titleInput{flex:1;min-width:0;height:44px;padding:2px 6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:24px;line-height:32px;font-weight:600;outline:none;}
+.dsh-nb-titleInput::placeholder{color:var(--dsw-alias-label-secondary);font-weight:500;}
+.dsh-nb-titleInput:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-editorMeta{flex:none;font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:nowrap;}
+.dsh-nb-editorActions{flex:none;display:flex;align-items:center;gap:2px;}
+.dsh-nb-iconBtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}
+.dsh-nb-iconBtn:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dsh-nb-iconBtn.isDanger:hover:enabled{color:var(--dsw-alias-state-error-primary);}
+.dsh-nb-iconBtn:disabled{opacity:.4;cursor:default;}
+.dsh-nb-editorBody{flex:1;min-height:0;min-width:0;display:flex;overflow:hidden;}
+.dsh-nb-mdeditorHost{flex:1;min-width:0;min-height:0;display:flex;}
+.dsh-nb-mdeditor{flex:1;min-width:0;height:100%;}
+.dsh-nb-mdeditor.md-editor{height:100%;border:0;border-radius:0;box-shadow:none;background:var(--dsw-alias-bg-base);--md-color:var(--dsw-alias-label-primary);--md-bk-color:var(--dsw-alias-bg-base);--md-bk-color-outstand:var(--dsw-alias-bg-layer-1);--md-bk-hover-color:var(--dsw-alias-interactive-bg-hover);--md-border-color:var(--dsw-alias-border-l1);--md-border-hover-color:var(--dsw-alias-border-l2);--md-border-active-color:var(--dsw-alias-brand-primary);--md-hover-color:var(--dsw-alias-interactive-bg-hover);--md-modal-mask:var(--dsw-alias-bg-mask-1);}
+.dsh-nb-mdeditor.md-editor .md-editor-toolbar-wrapper{padding:4px 12px;border-bottom-color:var(--dsw-alias-border-l1);}
+.dsh-nb-mdeditor.md-editor .md-editor-content{gap:0;}
+.dsh-nb-mdeditor.md-editor .md-editor-input-wrapper,.dsh-nb-mdeditor.md-editor .md-editor-preview-wrapper{padding:14px 20px 28px;}
+.dsh-nb-mdeditor.md-editor .md-editor-preview-wrapper{border-left:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-mdeditor.md-editor .md-editor-preview{font-family:var(--dsw-font-family);font-size:14px;line-height:1.75;}
+.dsh-nb-mdeditor.md-editor .md-editor-preview h1{font-size:22px;}
+.dsh-nb-mdeditor.md-editor .md-editor-preview h2{font-size:18px;}
+.dsh-nb-mdeditor.md-editor .md-editor-preview h3{font-size:16px;}
+.dsh-nb-mdeditor.md-editor .md-editor-status{display:none;}
+.dsh-nb-mdeditor.md-editor .cm-editor{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13.5px;}
+.dsh-nb-page .dsh-nb-mdeditor .cm-content:focus-visible,.dsh-nb-page .dsh-nb-mdeditor .cm-scroller:focus-visible,.dsh-nb-page .dsh-nb-mdeditor .cm-editor *:focus-visible{outline:none;}
+@media (max-width:760px){
+.dsh-nb-mdeditor.md-editor .md-editor-preview-wrapper{border-left:0;border-top:.5px solid var(--dsw-alias-border-l1);}
+}
+.dsh-nb-toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:5px 16px;border-top:.5px solid var(--dsw-alias-border-l1);border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-toolbarScroll{flex:1;min-width:0;display:flex;align-items:center;gap:1px;overflow-x:auto;scrollbar-width:none;}
+.dsh-nb-toolbarScroll::-webkit-scrollbar{display:none;}
+.dsh-nb-tool{flex:none;display:inline-flex;align-items:center;justify-content:center;width:27px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}
+.dsh-nb-tool:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dsh-nb-tool:disabled{opacity:.35;cursor:default;}
+.dsh-nb-toolGlyph{font-size:11px;line-height:1;font-weight:600;letter-spacing:-.02em;}
+.dsh-nb-divider{flex:none;width:1px;height:16px;margin:0 4px;background:var(--dsw-alias-border-l1);}
+.dsh-nb-seg{flex:none;display:inline-flex;align-items:center;gap:2px;padding:2px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;}
+.dsh-nb-segBtn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
+.dsh-nb-segBtn.isOn{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);}
+.dsh-nb-segBtn:hover{color:var(--dsw-alias-label-primary);}
+.dsh-nb-segBtn:hover:not(.isOn){background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-segLabel{white-space:nowrap;}
+.dsh-nb-body{flex:1;min-height:0;display:flex;min-width:0;}
+.dsh-nb-body.isSplit .dsh-nb-sourcePane,.dsh-nb-body.isSplit .dsh-nb-previewPane{flex:1 1 50%;}
+.dsh-nb-sourcePane{flex:1;min-width:0;min-height:0;display:flex;}
+.dsh-nb-source{flex:1;min-width:0;min-height:0;box-sizing:border-box;resize:none;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);padding:16px 20px 32px;font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13.5px;line-height:1.75;tab-size:2;}
+.dsh-nb-source::placeholder{color:var(--dsw-alias-label-secondary);}
+.dsh-nb-source:focus-visible{outline:none;}
+.dsh-nb-previewPane{flex:1;min-width:0;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:16px 24px 40px;border-left:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-status{flex:none;display:flex;align-items:center;gap:14px;height:30px;padding:0 18px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-statusSpacer{flex:1;}
+.dsh-nb-md{font-size:14px;line-height:1.75;overflow-wrap:break-word;}
+.dsh-nb-md>*:first-child{margin-top:0;}
+.dsh-nb-md h1,.dsh-nb-md h2,.dsh-nb-md h3,.dsh-nb-md h4,.dsh-nb-md h5,.dsh-nb-md h6{margin:1.4em 0 .55em;line-height:1.35;font-weight:600;}
+.dsh-nb-md h1{font-size:22px;}
+.dsh-nb-md h2{font-size:18px;}
+.dsh-nb-md h3{font-size:16px;}
+.dsh-nb-md h4{font-size:15px;}
+.dsh-nb-md h5{font-size:14px;}
+.dsh-nb-md h6{font-size:13px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-md p{margin:.7em 0;}
+.dsh-nb-md a{color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:2px;}
+.dsh-nb-md code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:.9em;background:var(--dsw-alias-markdown-inline-code);padding:1px 5px;border-radius:4px;}
+.dsh-nb-md pre{margin:1em 0;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-markdown-code-block);overflow:auto;}
+.dsh-nb-md pre code{display:block;padding:0;background:none;font-size:12.5px;line-height:1.6;white-space:pre;}
+.dsh-nb-md blockquote{margin:1em 0;padding:2px 0 2px 14px;border-left:3px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);}
+.dsh-nb-md ul,.dsh-nb-md ol{margin:.7em 0;padding-left:1.5em;}
+.dsh-nb-md li{margin:.25em 0;}
+.dsh-nb-md li>ul,.dsh-nb-md li>ol{margin:.2em 0;}
+.dsh-nb-md li.dsh-nb-taskItem{display:flex;align-items:flex-start;gap:8px;list-style:none;margin-left:-1.2em;}
+.dsh-nb-md li.dsh-nb-taskItem input{margin:5px 0 0;accent-color:var(--dsw-alias-brand-primary);}
+.dsh-nb-md .dsh-nb-taskBody{flex:1;min-width:0;}
+.dsh-nb-md table{width:100%;margin:1em 0;border-collapse:collapse;font-size:13.5px;}
+.dsh-nb-md th,.dsh-nb-md td{border:.5px solid var(--dsw-alias-border-l1);padding:6px 10px;vertical-align:top;}
+.dsh-nb-md th{background:var(--dsw-alias-interactive-bg-hover);font-weight:600;}
+.dsh-nb-md hr{margin:1.6em 0;border:0;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-md img{max-width:100%;border-radius:6px;}
+.dsh-nb-md del{color:var(--dsw-alias-label-secondary);}
+.dsh-nb-home{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:0 clamp(24px,4vw,48px) 48px;display:flex;}
+.dsh-nb-homeInner{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding-top:40px;}
+html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:calc(40px + var(--dsh-frame-top-clearance,0px));}
+.dsh-nb-homeIcon{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin-bottom:16px;border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);}
+.dsh-nb-homeTitle{margin:0 0 8px;font-size:20px;line-height:28px;font-weight:600;}
+.dsh-nb-homeText{margin:0 0 8px;font-size:14px;line-height:22px;color:var(--dsw-alias-label-secondary);max-width:52ch;}
+.dsh-nb-hint{margin:6px 0 0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-storageHint{max-width:56ch;}
+.dsh-nb-homeActions{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px;}
+.dsh-nb-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border:.5px solid var(--dsw-alias-border-l1);border-radius:16px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;}
+.dsh-nb-btn:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-btn:disabled{opacity:.45;cursor:default;}
+.dsh-nb-btn-primary{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);font-weight:500;}
+.dsh-nb-btn-danger{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,transparent);color:var(--dsw-alias-state-error-primary);}
+.dsh-nb-btn-danger:hover:enabled{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}
+.dsh-nb-recent{margin-top:26px;}
+.dsh-nb-sectionTitle{margin:0 0 8px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-recentList{list-style:none;margin:0;padding:0;display:grid;gap:2px;}
+.dsh-nb-recentItem{display:grid;gap:2px;box-sizing:border-box;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.dsh-nb-recentItem:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-recentTitle{font-size:13.5px;line-height:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-recentExcerpt{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-recentMeta{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-overlay{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1);}
+.dsh-nb-dialog{box-sizing:border-box;width:min(420px,100%);padding:20px;border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 48px color-mix(in srgb,#000000 30%,transparent);}
+.dsh-nb-dialogTitle{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:600;}
+.dsh-nb-dialogBody{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
+.dsh-nb-dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+.dsh-nb-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:25;max-width:70%;padding:7px 14px;border-radius:16px;background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:12px;line-height:18px;box-shadow:0 8px 24px color-mix(in srgb,#000000 18%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dsh-nb-body.isSplit .dsh-nb-previewPane{border-left:0;border-top:.5px solid var(--dsw-alias-border-l1);}
+}
+@media (max-width:760px){
+.dsh-nb-page{flex-direction:column;}
+.dsh-nb-tree{width:100%;max-height:42%;border-right:0;border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-treeHead{padding-top:10px;}
+html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(10px + var(--dsh-frame-top-clearance,0px));}
+.dsh-nb-editorHead{padding-top:10px;}
+html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:10px;}
+.dsh-nb-editorMeta{display:none;}
+.dsh-nb-body.isSplit .dsh-nb-sourcePane,.dsh-nb-body.isSplit .dsh-nb-previewPane{flex:1 1 50%;}
+.dsh-nb-previewPane{border-left:0;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-homeInner{padding-top:12px;}
+html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
+.dsh-nb-segLabel{display:none;}
+}
+`;
+
+    /* ------------------------------------------------------------------ */
+    /* Registration                                                        */
+    /* ------------------------------------------------------------------ */
+
+    function NotebookIcon({ size, active }) {
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        h('rect', { x: 4.4, y: 3, width: 15.2, height: 18, rx: 2.6, stroke: 'currentColor', strokeWidth: 1.8 }),
+        h('path', { d: 'M8.4 3v18', stroke: 'currentColor', strokeWidth: 1.8 }),
+        h('path', {
+          d: 'M11.6 8.2h4.9M11.6 12h4.9M11.6 15.8h3.3',
+          stroke: 'currentColor',
+          strokeWidth: 1.7,
+          strokeLinecap: 'round',
+          opacity: active ? 1 : 0.82,
+        }),
+      );
+    }
+
+    function createThemeModeStore(ctx) {
+      let mode = ctx.theme.getTheme().active.colorScheme === 'dark' ? 'dark' : 'light';
+      const listeners = new Set();
+      ctx.effect(
+        () =>
+          ctx.on('theme/change', (snapshot) => {
+            const next = snapshot && snapshot.active && snapshot.active.colorScheme === 'dark' ? 'dark' : 'light';
+            if (next === mode) return;
+            mode = next;
+            for (const listener of Array.from(listeners)) listener();
+          }),
+        'notebook: theme listener',
+      );
+      return {
+        getSnapshot: () => mode,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      };
+    }
+
+    function apply(ctx) {
+      ctx.effect(() => ctx.locale.register(NS, { en, zh, 'zh-TW': zhTW }), 'notebook: dictionaries');
+      const t = ctx.locale.bind(NS);
+      const themeMode = createThemeModeStore(ctx);
+      ctx.effect(() => {
+        const style = document.createElement('style');
+        style.setAttribute('data-dsh-notebook', 'editor');
+        style.textContent = editorCss;
+        document.head.appendChild(style);
+        return () => {
+          style.remove();
+        };
+      }, 'notebook: editor styles');
+      const store = createNotebookStore();
+      store.setSeedText({ untitledNote: t('untitledNote'), untitledFolder: t('untitledFolder') });
+      store.ensureSeed({
+        noteTitle: t('welcomeTitle'),
+        content: t('welcomeContent'),
+      });
+      ctx.effect(() => () => store.dispose(), 'notebook: storage');
+      ctx.slots.inject('main', () =>
+        ctx.slots.register(
+          {
+            name: 'main',
+            key: PANEL_ID,
+            locale: NS,
+            inject: () => ({ notebook: store, themeMode }),
+          },
+          NotebookPage,
+        ),
+      );
+      ctx.slots.inject('sidebar.panellist', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.panellist',
+            id: PANEL_ID,
+            order: 30,
+            locale: NS,
+            label: () => t('panel'),
+          },
+          NotebookIcon,
+        ),
+      );
+    }
+
+    return {
+      inject: ['slots', 'locale', 'theme'],
+      apply,
+    };
+}
+
+export default createPlugin();

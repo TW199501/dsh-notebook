@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notebook",
+    "description": "Adds a Notebook entry to the left sidebar. The page keeps Markdown notes in a folder tree: create folders and notes, rename or delete either, search note titles and text, and drag a note onto a folder to move it. The editor is md-editor-rt, the React port of md-editor-v3: a CodeMirror 6 source pane with a formatting toolbar, live split preview and preview-only view, heading catalog, undo/redo, shortcuts and autosave, plus Markdown copy and .md download. Notes are stored in this app's local browser storage on this device; they are not written to sessions, files or any server, and turning the plugin off hides the entry without deleting the notes. Open Notebook from the left sidebar to start."
+  }
+}

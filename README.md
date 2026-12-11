@@ -2,9 +2,9 @@
 
 [![check](https://github.com/TW199501/dsh-notebook/actions/workflows/check.yml/badge.svg)](https://github.com/TW199501/dsh-notebook/actions/workflows/check.yml)
 
-在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，並以 [`md-editor-rt`](https://github.com/imzbf/md-editor-rt)（`md-editor-v3` 的 React 版）編輯——CodeMirror 6 原始碼、格式工具列、即時分割預覽、純預覽、標題目錄、復原／重做與快捷鍵。
+在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，並以 [`md-editor-rt`](https://github.com/imzbf/md-editor-rt)（`md-editor-v3` 的 React 版）編輯——CodeMirror 6 原始碼、格式工具列（含上下標、全螢幕、HTML 預覽）、即時分割預覽、純預覽、標題目錄、復原／重做與快捷鍵。編輯器介面也有自訂的繁體中文（zh-TW）語言包。
 
-- 版本 `1.1.0`（目錄可收合、可拖曳調整寬度）。
+- 版本 `1.2.0`（可收合／調整寬度的目錄、編輯器 zh-TW 語言包、擴充工具列）。
 - 以 DeepSeek Harness `0.2.2-rc.5` 的 Web 用戶端模組表建置（頁面提供 React 18.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機應用程式的瀏覽器儲存空間（`dsh.notebook.v1`），不寫入工作階段或檔案。
 
@@ -12,12 +12,12 @@
 
 - **資料夾樹**：新增資料夾／子資料夾、重新命名、刪除（含內容確認）、展開收合、搜尋；目錄欄可一鍵收成窄條，讓編輯區變寬，也能拖曳右側分隔線調整寬度（雙擊分隔線回到預設 272px）。收合狀態與寬度會記住。
 - **Markdown 筆記**：新增、重新命名、刪除；把筆記拖到資料夾（或根層）即移動。
-- **md-editor-rt 編輯器**：粗體、底線、斜體、刪除線、標題、引用、無序／有序／待辦清單、行內程式碼、程式碼區塊、連結、圖片網址、表格、復原／重做、即時預覽、純預覽、標題目錄、儲存。
+- **md-editor-rt 編輯器**：粗體、底線、斜體、刪除線、上下標、標題、引用、無序／有序／待辦清單、行內程式碼、程式碼區塊、連結、圖片網址、表格、復原／重做、儲存、即時預覽、純預覽、HTML 預覽、標題目錄、瀏覽器全螢幕與編輯器全螢幕。
 - **自動儲存**：停止輸入後寫入，頁尾顯示「儲存中…／已儲存 HH:MM」、字元數與行數；工具列的儲存鍵與 `⌘S`／`Ctrl+S` 可立即寫入。
 - **匯出**：複製整篇 Markdown、下載 `.md`。
-- **介面語言**：英文、簡體中文、繁體中文（外掛管理頁與側欄標籤）；md-editor 內建工具列語系只有英文與簡中，繁體介面會顯示簡中工具列名稱。
+- **介面語言**：英文、簡體中文、繁體中文（外掛管理頁與側欄標籤）；編輯器工具列另有自訂的 zh-TW 語言包（覆蓋在 md-editor 內建的 zh-CN 字典上，新版本新增的詞條會先回退簡中）。
 - **主題**：跟隨 DSH 的淺色／深色主題，並以 `--dsw-alias-*` token 覆蓋編輯器配色。
-- 沒有 CDN、網路或伺服器相依：Mermaid、KaTeX、ECharts、Prettier、圖片上傳、頁面全螢幕都關閉。
+- 全螢幕使用打包進 bundle 的 `screenfull`，不需要 CDN。Mermaid、KaTeX、ECharts、Prettier 與圖片上傳仍關閉（它們需要額外載入 CDN 資源或上傳後端）；程式碼區塊若載不到 highlight.js 會以純文字顯示。
 
 ## 安裝
 
@@ -28,7 +28,7 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.0.0
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.0
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。
@@ -52,8 +52,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-notebook
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-notebook-1.0.0.tgz（內容由 package.json 的 files 決定）
-dsh plugin --profile desktop add ./dsh-notebook-1.0.0.tgz
+pnpm pack            # 產生 dsh-notebook-1.2.0.tgz（內容由 package.json 的 files 決定）
+dsh plugin --profile desktop add ./dsh-notebook-1.2.0.tgz
 ```
 
 ## 使用
@@ -61,7 +61,7 @@ dsh plugin --profile desktop add ./dsh-notebook-1.0.0.tgz
 1. 從左側欄點 **筆記本**（計算機圖示之後）。
 2. 左欄是資料夾樹：**+** 新增筆記、資料夾圖示新增資料夾；兩者都建立在你目前選取的資料夾，或最上層。目錄標題右側的面板圖示可把目錄收成窄條，再按左側窄條的圖示展開；拖曳目錄右緣可調整寬度。
 3. 新筆記會選取標題，輸入標題後按 Enter 進入編輯器。
-4. 工具列提供格式化、插入表格／連結／圖片網址、復原、預覽切換、標題目錄與儲存；原始碼區支援 Markdown 語法高亮與自動換行，預覽即時更新。
+4. 工具列提供格式化、上下標、插入表格／連結／圖片網址、復原、儲存、預覽切換、HTML 預覽、標題目錄與全螢幕；原始碼區支援 Markdown 語法高亮與自動換行，預覽即時更新。
 5. 停止輸入後自動儲存；頁尾顯示狀態與字數。`⌘S`／`Ctrl+S` 可立即寫入。
 6. 滑過列可看到操作：資料夾有新增筆記／重新命名／刪除，筆記有刪除；刪除前會確認。
 7. 搜尋欄搜尋標題與內文，結果顯示資料夾路徑；在搜尋欄按 Escape 清除。
@@ -109,6 +109,28 @@ node tools/check-pack.mjs
 ```
 
 `check-client` 會在 VM 樁環境載入 `lib/client.js`、呼叫 `apply(ctx)`，驗證服務注入、`main`／`sidebar.panellist` 註冊、md-editor CSS 注入與首次種子，不需要瀏覽器。
+
+## 更新 md-editor-rt
+
+`md-editor-rt` 版本以**精確版本**釘在 `package.json`，`lib/client.js` 是提交進版控的建置產物，所以升級時要重新打包並一起提交。
+
+手動升級：
+
+```sh
+node tools/update-editor.mjs --check     # 目前釘的版本 vs npm 最新版
+node tools/update-editor.mjs --write     # 把 package.json 改成最新精確版本
+pnpm install
+node build.mjs
+pnpm run check                           # verify / registration / pack
+```
+
+升級後要人工看三件事：
+
+1. **工具列**：比對新版 `allToolbar` 與 `src/notebook.js` 的 `EDITOR_TOOLBARS`，把可用的新項目加進去；需要 CDN（Mermaid、KaTeX、Prettier、ECharts）的仍維持關閉。
+2. **zh-TW 語言包**：我們的字典是「覆蓋在 `zh_CN` 上」的，所以新版新增的詞條不會消失，但會先顯示簡中；重要的新字串要補到 `src/notebook.js` 的 `editorZhTW`。
+3. **bundle 大小與行為**：`lib/client.js` 目前約 2.0 MiB；大幅變動時先看 release notes 與實際畫面，再升外掛版本、開 PR。
+
+自動化：`.github/workflows/update-editor.yml` 每週一 UTC 02:00 檢查 npm；有新版時會釘版本、重建 bundle、跑檢查，並自動開一個 `chore/update-md-editor-rt-<版本>` PR 到 `dev`（合併前請自行升外掛版本）。也可以從 Actions 手動觸發。
 
 ## 分支與發佈
 

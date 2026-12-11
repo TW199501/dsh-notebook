@@ -1,6 +1,6 @@
 {
   "name": "dsh-notebook",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Notebook entry for DeepSeek Harness: folders, Markdown notes and the md-editor-rt editor with live preview.",
@@ -23,13 +23,16 @@
     "build": "node build.mjs",
     "verify": "node tools/verify-bundle.mjs",
     "check": "node tools/verify-bundle.mjs && node tools/check-client.mjs && node tools/check-pack.mjs",
-    "release": "node tools/release.mjs"
+    "release": "node tools/release.mjs",
+    "update:editor": "node tools/update-editor.mjs",
+    "update:editor:check": "node tools/update-editor.mjs --check"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
     "md-editor-rt": "7.1.2",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "screenfull": "6.0.2"
   },
   "dsh": {
     "bundle": {
@@ -44,5 +47,6 @@
         "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
-  }
+  },
+  "packageManager": "pnpm@11.28.5"
 }

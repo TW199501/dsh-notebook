@@ -10,6 +10,7 @@
  * the page's module table, so the bundle only carries the editor itself.
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
@@ -970,16 +971,113 @@ function createPlugin() {
       );
     }
 
+    /**
+     * Host-styled tooltip: the toolbar scrolls and the sidebar clips, so the
+     * tooltip is portalled to the body and positioned from the button rect.
+     * Shows after a short delay on hover or keyboard focus, and hides on scroll,
+     * Escape, blur or click.
+     */
+    function TipButton(props) {
+      const { label, className, onClick, disabled, onMouseDown, pressed, children } = props;
+      const buttonRef = React.useRef(null);
+      const timerRef = React.useRef(null);
+      const [tip, setTip] = React.useState(null);
+
+      const hide = React.useCallback(() => {
+        if (timerRef.current !== null) {
+          clearTimeout(timerRef.current);
+          timerRef.current = null;
+        }
+        setTip(null);
+      }, []);
+
+      const show = React.useCallback(() => {
+        if (disabled === true) return;
+        if (timerRef.current !== null) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          const node = buttonRef.current;
+          if (node === null) return;
+          const rect = node.getBoundingClientRect();
+          const left = Math.min(Math.max(rect.left + rect.width / 2, 72), window.innerWidth - 72);
+          const below = rect.bottom + 6;
+          const top = below + 28 > window.innerHeight ? Math.max(8, rect.top - 28) : below;
+          setTip({ left, top });
+        }, 450);
+      }, [disabled]);
+
+      React.useEffect(() => {
+        if (tip === null) return undefined;
+        window.addEventListener('scroll', hide, true);
+        window.addEventListener('resize', hide);
+        return () => {
+          window.removeEventListener('scroll', hide, true);
+          window.removeEventListener('resize', hide);
+        };
+      }, [tip, hide]);
+
+      React.useEffect(
+        () => () => {
+          if (timerRef.current !== null) clearTimeout(timerRef.current);
+        },
+        [],
+      );
+
+      return h(
+        React.Fragment,
+        null,
+        h(
+          'button',
+          {
+            ref: buttonRef,
+            type: 'button',
+            className,
+            disabled,
+            'aria-label': label,
+            'aria-pressed': pressed === undefined ? undefined : pressed,
+            onMouseDown,
+            onClick: (event) => {
+              hide();
+              if (onClick) onClick(event);
+            },
+            onMouseEnter: show,
+            onMouseLeave: hide,
+            onFocus: show,
+            onBlur: hide,
+            onKeyDown: (event) => {
+              if (event.key === 'Escape') hide();
+            },
+          },
+          children,
+        ),
+        tip === null || typeof document === 'undefined'
+          ? null
+          : createPortal(
+              h(
+                'div',
+                {
+                  className: 'dsh-nb-tooltip',
+                  role: 'tooltip',
+                  style: {
+                    left: tip.left + 'px',
+                    top: tip.top + 'px',
+                  },
+                },
+                label,
+              ),
+              document.body,
+            ),
+      );
+    }
+
     function IconButton({ label, onClick, disabled, className, icon, size, children }) {
       return h(
-        'button',
+        TipButton,
         {
-          type: 'button',
+          label,
           className: 'dsh-nb-iconBtn' + (className ? ' ' + className : ''),
           onClick,
           disabled,
-          title: label,
-          'aria-label': label,
         },
         icon ? h(Icon, { name: icon, size: size || 16 }) : children,
       );
@@ -1639,14 +1737,12 @@ function createPlugin() {
     function EditorTool(props) {
       const { label, icon, glyph, active, disabled, onClick } = props;
       return h(
-        'button',
+        TipButton,
         {
-          type: 'button',
+          label,
           className: 'dsh-nb-tool' + (active === true ? ' isOn' : ''),
-          title: label,
-          'aria-label': label,
-          'aria-pressed': active === undefined ? undefined : active,
           disabled,
+          pressed: active,
           onMouseDown: (event) => event.preventDefault(),
           onClick,
         },
@@ -2006,11 +2102,10 @@ function createPlugin() {
                 }),
               ),
               h(
-                'button',
+                TipButton,
                 {
-                  type: 'button',
+                  label: t('viewSource'),
                   className: 'dsh-nb-sourceToggle',
-                  title: t('viewSource'),
                   disabled: !editor,
                   onClick: showSource,
                 },
@@ -2460,6 +2555,7 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-toolGlyph{font-size:11px;line-height:1;font-weight:600;letter-spacing:-.02em;}
 .dsh-nb-divider{flex:none;width:1px;height:16px;margin:0 4px;background:var(--dsw-alias-border-l1);}
 .dsh-nb-tool.isOn{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);}
+.dsh-nb-tooltip{position:fixed;z-index:10000;max-width:240px;transform:translateX(-50%);padding:5px 9px;border-radius:7px;background:var(--dsw-alias-tooltip-bg,var(--dsw-alias-toast-bg));color:var(--dsw-alias-tooltip-label,var(--dsw-alias-toast-label));font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 6px 18px color-mix(in srgb,#000 22%,transparent);}
 .dsh-nb-sourceToggle{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
 .dsh-nb-sourceToggle:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dsh-nb-sourceToggle:disabled{opacity:.4;cursor:default;}

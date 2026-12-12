@@ -41,6 +41,10 @@ export function apply(ctx) {
     onChange: (listener) => host.onChange(listener),
   });
 
+  // Resolve the persisted root early so a same-realm consumer (learning-tutor)
+  // reads the user's configured directory even before the first notebook RPC.
+  void host.ensureRoot().catch((error) => console.warn('notebook: root load failed', error));
+
   ctx.effect(() => {
     const dispose = ctx.connection.fetch.register({
       path: '/api/notebook',

@@ -37,16 +37,18 @@ export class NotebookHost {
     this.rootListeners = new Set();
   }
 
-  async ensureSettings() {
+  /**
+   * Load settings and resolve the root directory without starting sync/search
+   * or the index. Called eagerly at plugin activation so Host↔Host consumers
+   * (e.g. dsh-learning-tutor) read the correct root before the first RPC.
+   */
+  async ensureRoot() {
     if (this.settingsReady === null) {
       this.settingsReady = this.settings
         .load()
         .then(() => {
-          this.sync = new SyncManager({ settings: this.settings, root: this.settings.getRoot() });
-          this.search = new SearchManager({ settings: this.settings, root: this.settings.getRoot() });
           this.root = this.settings.getRoot();
           this.emitRootChange();
-          void this.search.startupRebuild();
         })
         .catch((error) => {
           this.settingsReady = null;
@@ -54,6 +56,15 @@ export class NotebookHost {
         });
     }
     return this.settingsReady;
+  }
+
+  async ensureSettings() {
+    await this.ensureRoot();
+    if (this.sync === null) {
+      this.sync = new SyncManager({ settings: this.settings, root: this.settings.getRoot() });
+      this.search = new SearchManager({ settings: this.settings, root: this.settings.getRoot() });
+      void this.search.startupRebuild();
+    }
   }
 
   async openStorage() {

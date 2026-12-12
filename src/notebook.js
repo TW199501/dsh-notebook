@@ -175,7 +175,7 @@ function createPlugin() {
       searchNoResults: 'No notes match “{query}”.',
       searchResults: 'Search results',
       searchHint: 'Search titles and note text.',
-      storageHint: 'Notes live in this app’s local storage on this device. They are not written to sessions or files.',
+      storageHint: 'Notes are Markdown files in the storage folder on this device. Use the gear to change the folder.',
       treeLabel: 'Notebook folders',
       editorLabel: 'Note editor',
       savedNotice: 'Saved',
@@ -339,7 +339,7 @@ function createPlugin() {
       searchNoResults: '没有符合「{query}」的笔记。',
       searchResults: '搜索结果',
       searchHint: '搜索标题与笔记内容。',
-      storageHint: '笔记保存在本机此应用的浏览器存储中，不会写入工作阶段或文件。',
+      storageHint: '笔记是此设备存储文件夹中的 Markdown 文件；可用齿轮更换文件夹。',
       treeLabel: '笔记本文件夹',
       editorLabel: '笔记编辑器',
       savedNotice: '已保存',
@@ -503,7 +503,7 @@ function createPlugin() {
       searchNoResults: '沒有符合「{query}」的筆記。',
       searchResults: '搜尋結果',
       searchHint: '搜尋標題與筆記內容。',
-      storageHint: '筆記保存在本機此應用程式的瀏覽器儲存空間，不會寫入工作階段或檔案。',
+      storageHint: '筆記是此裝置儲存資料夾中的 Markdown 檔；可用齒輪更換資料夾。',
       treeLabel: '筆記本資料夾',
       editorLabel: '筆記編輯器',
       savedNotice: '已儲存',
@@ -759,7 +759,7 @@ function createPlugin() {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), timeout);
           try {
-            const result = await connection.rpc.call('/notebook', endpoint, payload, controller.signal);
+            const result = await connection.rpc.call('/api', 'notebook', { endpoint, payload }, controller.signal);
             if (result === null || result === undefined || result.ok !== true) {
               const failure = new Error(errorMessage(result?.error?.message || 'Notebook request failed'));
               failure.code = result?.error?.code || 'notebook/io';
@@ -3093,11 +3093,11 @@ function createPlugin() {
               : t('settingsValidationMissing')
             : validation.reason || t('settingsValidationError');
 
-      const localPanel = h(
+      const localPanel = settings === null ? null : h(
         'div',
         { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
         h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTabLocal')),
-        h('p', { className: 'dsh-nb-settingsText' }, t('settingsCurrentRoot', { dir: settings.local.dir })),
+        h('p', { className: 'dsh-nb-settingsText' }, t('settingsCurrentRoot', { dir: settings?.local?.dir || '' })),
         h(
           'div',
           { className: 'dsh-nb-field' },

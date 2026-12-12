@@ -99,6 +99,7 @@ dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 - 機密：`ctx.credentials` 優先，其次環境變數，最後 `$DSH_HOME/notebook/secrets.json`（0600）；UI 只顯示已設定／未設定。
 - 目錄樹忽略 dotfiles、`.sync/`、`.index/`、`*.tmp-*`；單檔上限 1 MiB。
 - `dsh-learning-tutor` 可把 `notesDir` 指向同一個根目錄。
+- Host/Client 通道走已認證的 `/api/notebook` exact fetch route（不是 `/notebook` prefix channel；DSH 0.2.2 的 `connection.rpc.handle` 會因 owner 缺 `webServer` inject 而失敗）。
 
 ## 目錄結構
 

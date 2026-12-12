@@ -146,10 +146,12 @@ const notebookFiles = new Map();
 const notebookFolders = new Set();
 let notebookVersion = 0;
 const fakeRpc = {
-  async call(channel, endpoint, payload) {
-    if (channel !== '/notebook') throw new Error(`unexpected channel ${channel}`);
+  async call(channel, endpoint, call) {
+    if (channel !== '/api' || endpoint !== 'notebook') throw new Error(`unexpected RPC target ${channel}/${endpoint}`);
+    const payload = call.payload;
+    const operation = call.endpoint;
     const now = Date.now();
-    if (endpoint === 'tree') {
+    if (operation === 'tree') {
       return {
         ok: true,
         value: {
@@ -164,7 +166,7 @@ const fakeRpc = {
         },
       };
     }
-    if (endpoint === 'note.create') {
+    if (operation === 'note.create') {
       const folder = payload.folder === null ? '' : payload.folder;
       const base = String(payload.title || 'Untitled');
       let name = `${base}.md`;
@@ -178,7 +180,7 @@ const fakeRpc = {
       notebookFiles.set(notePath, { content: '', version: `v${notebookVersion}`, updatedAt: now });
       return { ok: true, value: { path: notePath, updatedAt: now, version: `v${notebookVersion}` } };
     }
-    if (endpoint === 'note.write') {
+    if (operation === 'note.write') {
       const file = notebookFiles.get(payload.path);
       if (!file) return { ok: false, error: { code: 'notebook/not-found', message: 'missing', details: {} } };
       if (payload.baseVersion !== undefined && payload.baseVersion !== file.version) {
@@ -190,19 +192,19 @@ const fakeRpc = {
       file.updatedAt = now;
       return { ok: true, value: { path: payload.path, updatedAt: now, version: file.version } };
     }
-    if (endpoint === 'note.read') {
+    if (operation === 'note.read') {
       const file = notebookFiles.get(payload.path);
       if (!file) return { ok: false, error: { code: 'notebook/not-found', message: 'missing', details: {} } };
       return { ok: true, value: { path: payload.path, content: file.content, updatedAt: file.updatedAt, version: file.version } };
     }
-    if (endpoint === 'folder.create') {
+    if (operation === 'folder.create') {
       const parent = payload.parent === null ? '' : payload.parent;
       const name = String(payload.name || 'New folder');
       const folderPath = parent === '' ? name : `${parent}/${name}`;
       notebookFolders.add(folderPath);
       return { ok: true, value: { path: folderPath } };
     }
-    return { ok: false, error: { code: 'notebook/not-found', message: `fake RPC has no ${endpoint}`, details: {} } };
+    return { ok: false, error: { code: 'notebook/not-found', message: `fake RPC has no ${operation}`, details: {} } };
   },
 };
 const ctx = {

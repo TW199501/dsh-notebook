@@ -28,13 +28,39 @@ export function apply(ctx) {
   const host = new NotebookHost({ dshHome: dshHome(), version: packageVersion() });
 
   ctx.effect(() => {
-    const dispose = ctx.connection.rpc.handle('/notebook', (endpoint, payload) => host.handle(endpoint, payload));
+    const dispose = ctx.connection.fetch.register({
+      path: '/api/notebook',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      async fetch(request) {
+        let body;
+        try {
+          body = await request.json();
+        } catch (error) {
+          return new Response('notebook: body must be JSON', { status: 400 });
+        }
+        if (
+          body === null ||
+          typeof body !== 'object' ||
+          body.type !== 'client-request' ||
+          typeof body.rpcId !== 'string' ||
+          body.method !== 'notebook'
+        ) {
+          return new Response('notebook: invalid client-request envelope', { status: 400 });
+        }
+        const call = body.payload;
+        const endpoint = call !== null && typeof call === 'object' && typeof call.endpoint === 'string' ? call.endpoint : '';
+        const payload = call !== null && typeof call === 'object' ? call.payload : undefined;
+        const result = await host.handle(endpoint, payload);
+        return Response.json({ type: 'server-response', rpcId: body.rpcId, result });
+      },
+    });
     return () => {
       Promise.resolve()
         .then(() => dispose())
-        .catch((error) => console.warn('notebook: RPC channel disposal failed', error));
+        .catch((error) => console.warn('notebook: RPC route disposal failed', error));
     };
-  }, 'notebook: rpc channel');
+  }, 'notebook: rpc route');
 
   ctx.effect(() => () => {
     void host.dispose();

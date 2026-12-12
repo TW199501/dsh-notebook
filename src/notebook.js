@@ -3289,6 +3289,11 @@ function createPlugin() {
         if (dirty) setDiscardOpen(true);
         else onClose();
       };
+      const selectSettingsTab = (next) => {
+        setTab(next);
+        setHelpField(null);
+        setHelpAnchor(null);
+      };
 
       const runIndexRebuild = async () => {
         if (indexBusy) return;
@@ -3922,6 +3927,7 @@ function createPlugin() {
                 'aria-label': t('settingsTitle'),
                 'aria-orientation': 'horizontal',
                 onKeyDown: (event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                   const ids = SETTINGS_TABS.map((entry) => entry.id);
                   const index = ids.indexOf(tab);
                   let next = null;
@@ -3931,7 +3937,7 @@ function createPlugin() {
                   else if (event.key === 'End') next = ids[ids.length - 1];
                   if (next !== null) {
                     event.preventDefault();
-                    setTab(next);
+                    selectSettingsTab(next);
                     document.getElementById('dsh-nb-settings-tab-' + next)?.focus();
                   }
                 },
@@ -3952,11 +3958,7 @@ function createPlugin() {
                     'aria-controls': 'dsh-nb-settings-panel',
                     tabIndex: tab === entry.id ? 0 : -1,
                     className: 'dsh-nb-settingsTab' + (tab === entry.id ? ' isActive' : ''),
-                    onClick: () => {
-                      setTab(entry.id);
-                      setHelpField(null);
-                      setHelpAnchor(null);
-                    },
+                    onClick: () => selectSettingsTab(entry.id),
                   },
                   entry.label === 'settingsTabHelp' ? null : h('span', { className: dotClass }),
                   h('span', null, t(entry.label)),

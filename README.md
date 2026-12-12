@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，筆記就是磁碟上的 `.md` 檔、資料夾就是目錄。以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕；另保留 Markdown 原始碼模式。
 
-- 版本 `1.3.0`（里程碑 A–D：檔案化儲存、儲存設定、GitHub／Google Drive／WebDAV／S3 同步、ripgrep／SQLite FTS 搜尋；**尚未發版**）。
+- 版本 `1.3.1`（里程碑 A–D：檔案化儲存、儲存設定、GitHub／Google Drive／WebDAV／S3 同步、ripgrep／SQLite FTS 搜尋）。
 - 以 DeepSeek Harness `0.2.2-rc.5` 的 Web 用戶端模組表建置（頁面提供 React 18.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機磁碟（預設 `$DSH_HOME/notebook/notes`）的 Markdown 檔與目錄；Host 半提供 `/notebook` RPC，Client 透過已認證的 connection 通道讀寫。
 
@@ -32,8 +32,8 @@
 - **命令列**：
 
   ```sh
-  # 1.3.0 尚未發版；目前先安裝已發佈的 1.2.2
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.2
+  # 安裝已發佈的 1.3.1
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.3.1
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。

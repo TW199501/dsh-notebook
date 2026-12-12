@@ -60,6 +60,7 @@ function createPlugin() {
       conflictTitle: 'This note changed on disk.',
       conflictKeepLocal: 'Keep mine',
       conflictUseDisk: 'Use disk version',
+      settingsSwitchProvider: 'Enabling this turns off {from}.',
       settingsOpen: 'Storage settings',
       settingsTitle: 'Storage settings',
       settingsClose: 'Close',
@@ -82,7 +83,6 @@ function createPlugin() {
       settingsSearchAuto: 'Auto',
       settingsSearchRipgrep: 'ripgrep',
       settingsSearchOff: 'Off',
-      settingsSearchComingSoon: 'Search arrives with milestone D; ripgrep will be the default until then.',
       settingsSearchFts: 'SQLite FTS index',
       settingsSearchHint: 'Auto uses ripgrep below 2,000 notes and the SQLite FTS index above it.',
       settingsIndexUnknown: 'Index status is unavailable.',
@@ -96,7 +96,6 @@ function createPlugin() {
       settingsSyncRunning: 'Syncing…',
       settingsSyncSucceeded: 'Synced: pulled {pulled}, pushed {pushed}, conflicts {conflicts}.',
       settingsSyncFailed: 'Sync failed:',
-      settingsProviderComingSoon: 'This sync provider will be enabled in a later milestone.',
       settingsEnableSync: 'Enable this sync',
       settingsProviderEnabled: 'Active',
       settingsTestConnection: 'Test connection',
@@ -236,7 +235,7 @@ function createPlugin() {
       formattingLabel: 'Formatting',
       viewLabel: 'View',
       welcomeContent:
-        "# Welcome to Notebook\n\nThis is a **Markdown** note. Edit it here directly.\n\n## What you can do\n\n- Create folders in the tree to organize notes\n- Add headings, lists, tables and code from the toolbar\n- Press `⌘B` / `Ctrl+B` for bold, and `⌘S` / `Ctrl+S` to save now\n- Switch between Edit, Split and Preview views\n\n> Notes stay in this app's local storage. They are not written to session logs.\n",
+        "# Welcome to Notebook\n\nThis is a **Markdown** note. Edit it here directly.\n\n## What you can do\n\n- Create folders in the tree to organize notes\n- Add headings, lists, tables and code from the toolbar\n- Press `⌘B` / `Ctrl+B` for bold, and `⌘S` / `Ctrl+S` to save now\n- Switch between the WYSIWYG editor and the Markdown source view\n\n> Notes are Markdown files in the storage folder on this device.\n",
     };
 
     const zh = {
@@ -271,6 +270,7 @@ function createPlugin() {
       conflictTitle: '此笔记已在磁盘上被变更。',
       conflictKeepLocal: '保留我的',
       conflictUseDisk: '使用磁盘版本',
+      settingsSwitchProvider: '启用后会关闭 {from}。',
       settingsOpen: '存储设置',
       settingsTitle: '存储设置',
       settingsClose: '关闭',
@@ -293,7 +293,6 @@ function createPlugin() {
       settingsSearchAuto: '自动',
       settingsSearchRipgrep: 'ripgrep',
       settingsSearchOff: '关闭',
-      settingsSearchComingSoon: '搜索会在里程碑 D 加入，在此之前默认使用 ripgrep。',
       settingsSearchFts: 'SQLite FTS 索引',
       settingsSearchHint: '自动模式在 2,000 篇以下使用 ripgrep，超过时使用 SQLite FTS。',
       settingsIndexUnknown: '无法取得索引状态。',
@@ -307,7 +306,6 @@ function createPlugin() {
       settingsSyncRunning: '同步中…',
       settingsSyncSucceeded: '同步完成：拉取 {pulled}、推送 {pushed}、冲突 {conflicts}。',
       settingsSyncFailed: '同步失败：',
-      settingsProviderComingSoon: '此同步方式会在后续里程碑启用。',
       settingsEnableSync: '启用此同步',
       settingsProviderEnabled: '使用中',
       settingsTestConnection: '测试连线',
@@ -447,7 +445,7 @@ function createPlugin() {
       formattingLabel: '格式工具',
       viewLabel: '视图',
       welcomeContent:
-        '# 欢迎使用笔记本\n\n这是一篇 **Markdown** 笔记，直接在这里编辑即可。\n\n## 可以做什么\n\n- 在左侧建立文件夹整理笔记\n- 用工具栏插入标题、列表、表格与代码\n- 按 `⌘B` / `Ctrl+B` 套用粗体，按 `⌘S` / `Ctrl+S` 立即保存\n- 切换编辑、分屏与预览视图\n\n> 笔记保存在此应用的本地存储中，不会写入工作阶段。\n',
+        '# 欢迎使用笔记本\n\n这是一篇 **Markdown** 笔记，直接在这里编辑即可。\n\n## 可以做什么\n\n- 在左侧建立文件夹整理笔记\n- 用工具栏插入标题、列表、表格与代码\n- 按 `⌘B` / `Ctrl+B` 套用粗体，按 `⌘S` / `Ctrl+S` 立即保存\n- 切换所见即所得编辑器与 Markdown 源码视图\n\n> 笔记是此设备存储文件夹中的 Markdown 文件。\n',
     };
 
     const zhTW = {
@@ -482,6 +480,7 @@ function createPlugin() {
       conflictTitle: '此筆記已在磁碟上被變更。',
       conflictKeepLocal: '保留我的',
       conflictUseDisk: '使用磁碟版本',
+      settingsSwitchProvider: '啟用後會關閉 {from}。',
       settingsOpen: '儲存設定',
       settingsTitle: '儲存設定',
       settingsClose: '關閉',
@@ -504,7 +503,6 @@ function createPlugin() {
       settingsSearchAuto: '自動',
       settingsSearchRipgrep: 'ripgrep',
       settingsSearchOff: '關閉',
-      settingsSearchComingSoon: '搜尋會在里程碑 D 加入，在此之前預設使用 ripgrep。',
       settingsSearchFts: 'SQLite FTS 索引',
       settingsSearchHint: '自動模式在 2,000 篇以下使用 ripgrep，超過時使用 SQLite FTS。',
       settingsIndexUnknown: '無法取得索引狀態。',
@@ -518,7 +516,6 @@ function createPlugin() {
       settingsSyncRunning: '同步中…',
       settingsSyncSucceeded: '同步完成：拉取 {pulled}、推送 {pushed}、衝突 {conflicts}。',
       settingsSyncFailed: '同步失敗：',
-      settingsProviderComingSoon: '此同步方式會在後續里程碑啟用。',
       settingsEnableSync: '啟用此同步',
       settingsProviderEnabled: '使用中',
       settingsTestConnection: '測試連線',
@@ -658,7 +655,7 @@ function createPlugin() {
       formattingLabel: '格式工具',
       viewLabel: '檢視',
       welcomeContent:
-        '# 歡迎使用筆記本\n\n這是一篇 **Markdown** 筆記，直接在這裡編輯即可。\n\n## 可以做什麼\n\n- 在左側建立資料夾整理筆記\n- 用工具列插入標題、清單、表格與程式碼\n- 按 `⌘B` / `Ctrl+B` 套用粗體，按 `⌘S` / `Ctrl+S` 立即儲存\n- 切換編輯、分割與預覽檢視\n\n> 筆記保存在此應用程式的本機儲存空間，不會寫入工作階段。\n',
+        '# 歡迎使用筆記本\n\n這是一篇 **Markdown** 筆記，直接在這裡編輯即可。\n\n## 可以做什麼\n\n- 在左側建立資料夾整理筆記\n- 用工具列插入標題、清單、表格與程式碼\n- 按 `⌘B` / `Ctrl+B` 套用粗體，按 `⌘S` / `Ctrl+S` 立即儲存\n- 切換所見即所得編輯器與 Markdown 原始碼檢視\n\n> 筆記是此裝置儲存資料夾中的 Markdown 檔案。\n',
     };
 
     /* ------------------------------------------------------------------ */
@@ -3184,6 +3181,7 @@ function createPlugin() {
       const [syncStatus, setSyncStatus] = React.useState(null);
       const [syncBusy, setSyncBusy] = React.useState(false);
       const [syncResult, setSyncResult] = React.useState(null);
+      const [switchNotice, setSwitchNotice] = React.useState(null);
       const [validation, setValidation] = React.useState(null);
       const [validationBusy, setValidationBusy] = React.useState(false);
       const [helpField, setHelpField] = React.useState(null);
@@ -3223,6 +3221,11 @@ function createPlugin() {
           setValidationBusy(false);
         }
       };
+
+      React.useEffect(() => {
+        const node = dialogRef.current;
+        if (node !== null) node.focus();
+      }, []);
 
       React.useEffect(() => {
         previousFocus.current = document.activeElement;
@@ -3630,17 +3633,28 @@ function createPlugin() {
             { className: 'dsh-nb-check' },
             h('input', {
               type: 'checkbox',
+              role: 'switch',
+              'aria-checked': syncState.provider === id,
               checked: syncState.provider === id,
               onChange: (event) => {
+                setSwitchNotice(null);
                 setSync((previous) => {
                   if (previous === null) return previous;
-                  if (event.target.checked) return { ...previous, provider: id };
+                  if (event.target.checked) {
+                    if (previous.provider !== 'off' && previous.provider !== id) {
+                      setSwitchNotice({ provider: id, from: previous.provider });
+                    }
+                    return { ...previous, provider: id };
+                  }
                   return previous.provider === id ? { ...previous, provider: 'off' } : previous;
                 });
               },
             }),
             h('span', null, t('settingsEnableSync')),
           ),
+          switchNotice?.provider === id
+            ? h('p', { className: 'dsh-nb-settingsHint', role: 'status' }, t('settingsSwitchProvider', { from: providerTitle(switchNotice.from) }))
+            : null,
         );
       const testResult = (id) => {
         const state = testState[id];
@@ -3800,7 +3814,21 @@ function createPlugin() {
           ),
           providerHead(provider),
           provider === 'google'
-            ? h('p', { className: 'dsh-nb-settingsHint' }, t('settingsMode') + ' · ' + t('settingsModeOauth'))
+            ? h(
+                'label',
+                { className: 'dsh-nb-field' },
+                h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsMode')),
+                h(
+                  'select',
+                  {
+                    className: 'dsh-nb-settingsInput',
+                    value: config.mode === 'service' ? 'service' : 'oauth',
+                    onChange: (event) => updateProvider('google', { mode: event.target.value }),
+                  },
+                  h('option', { value: 'oauth' }, t('settingsModeOauth')),
+                  h('option', { value: 'service', disabled: true }, t('settingsModeService')),
+                ),
+              )
             : null,
           fields,
           testRow(provider),
@@ -3871,6 +3899,7 @@ function createPlugin() {
               role: 'dialog',
               'aria-modal': 'true',
               'aria-labelledby': 'dsh-nb-settings-title',
+              tabIndex: -1,
               onKeyDown: handleKeyDown,
             },
             h(
@@ -3881,14 +3910,38 @@ function createPlugin() {
                 null,
                 h('h2', { id: 'dsh-nb-settings-title', className: 'dsh-nb-settingsTitle' }, t('settingsTitle')),
                 h('p', { className: 'dsh-nb-settingsSubtitle' }, t('settingsSubtitle')),
+                h('p', { className: 'dsh-nb-settingsRoot', title: settings?.local?.dir || '' }, t('settingsCurrentRoot', { dir: settings?.local?.dir || '' })),
               ),
               h(IconButton, { label: t('settingsClose'), icon: 'close', size: 16, onClick: requestClose }),
             ),
             h(
               'div',
-              { className: 'dsh-nb-settingsTabs', role: 'tablist', 'aria-label': t('settingsTitle'), 'aria-orientation': 'horizontal' },
-              SETTINGS_TABS.map((entry) =>
-                h(
+              {
+                className: 'dsh-nb-settingsTabs',
+                role: 'tablist',
+                'aria-label': t('settingsTitle'),
+                'aria-orientation': 'horizontal',
+                onKeyDown: (event) => {
+                  const ids = SETTINGS_TABS.map((entry) => entry.id);
+                  const index = ids.indexOf(tab);
+                  let next = null;
+                  if (event.key === 'ArrowRight') next = ids[(index + 1) % ids.length];
+                  else if (event.key === 'ArrowLeft') next = ids[(index - 1 + ids.length) % ids.length];
+                  else if (event.key === 'Home') next = ids[0];
+                  else if (event.key === 'End') next = ids[ids.length - 1];
+                  if (next !== null) {
+                    event.preventDefault();
+                    setTab(next);
+                    document.getElementById('dsh-nb-settings-tab-' + next)?.focus();
+                  }
+                },
+              },
+              SETTINGS_TABS.map((entry) => {
+                const dotClass =
+                  'dsh-nb-settingsDot' +
+                  (sync?.provider === entry.id ? ' isActive' : '') +
+                  (testState[entry.id]?.result?.ok === false ? ' isError' : '');
+                return h(
                   'button',
                   {
                     key: entry.id,
@@ -3897,6 +3950,7 @@ function createPlugin() {
                     id: 'dsh-nb-settings-tab-' + entry.id,
                     'aria-selected': tab === entry.id,
                     'aria-controls': 'dsh-nb-settings-panel',
+                    tabIndex: tab === entry.id ? 0 : -1,
                     className: 'dsh-nb-settingsTab' + (tab === entry.id ? ' isActive' : ''),
                     onClick: () => {
                       setTab(entry.id);
@@ -3904,10 +3958,10 @@ function createPlugin() {
                       setHelpAnchor(null);
                     },
                   },
-                  entry.label === 'settingsTabHelp' ? null : h('span', { className: 'dsh-nb-settingsDot' + (sync?.provider === entry.id ? ' isActive' : '') }),
+                  entry.label === 'settingsTabHelp' ? null : h('span', { className: dotClass }),
                   h('span', null, t(entry.label)),
-                ),
-              ),
+                );
+              }),
             ),
             h(
               'div',
@@ -4331,7 +4385,7 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-toolGlyph{font-size:11px;line-height:1;font-weight:600;letter-spacing:-.02em;}
 .dsh-nb-divider{flex:none;width:1px;height:16px;margin:0 4px;background:var(--dsw-alias-border-l1);}
 .dsh-nb-tool.isOn{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);}
-.dsh-nb-tooltip{position:fixed;z-index:10000;max-width:240px;transform:translateX(-50%);padding:5px 9px;border-radius:7px;background:var(--dsw-alias-tooltip-bg,var(--dsw-alias-toast-bg));color:var(--dsw-alias-tooltip-label,var(--dsw-alias-toast-label));font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 6px 18px color-mix(in srgb,#000 22%,transparent);}
+.dsh-nb-tooltip{position:fixed;z-index:10000;max-width:240px;transform:translateX(-50%);padding:5px 9px;border-radius:7px;background:var(--dsw-alias-tooltip-bg,var(--dsw-alias-toast-bg));color:var(--dsw-alias-tooltip-label,var(--dsw-alias-toast-label));font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--dsw-shadow-lv2);}
 .dsh-nb-sourceToggle{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
 .dsh-nb-sourceToggle:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dsh-nb-sourceToggle:disabled{opacity:.4;cursor:default;}
@@ -4358,11 +4412,13 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-fieldInput::placeholder{color:var(--dsw-alias-label-dimmed);}
 .dsh-nb-editor:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;background:var(--dsw-alias-bg-base);}
 .dsh-nb-editor:fullscreen .dsh-nb-editorHead{padding-top:14px;}
-.dsh-nb-settingsOverlay{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,#000 32%,transparent);}
-.dsh-nb-settingsDialog{position:relative;display:flex;flex-direction:column;width:min(960px,94vw);height:min(780px,92vh);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px color-mix(in srgb,#000 28%,transparent);overflow:hidden;}
+.dsh-nb-settingsOverlay{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);}
+.dsh-nb-settingsDialog{position:relative;display:flex;flex-direction:column;width:min(860px,92vw);height:min(640px,86vh);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);overflow:hidden;}
+.dsh-nb-settingsDialog:focus{outline:none;}
 .dsh-nb-settingsHeader{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 24px 14px;border-bottom:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-settingsTitle{margin:0;font-size:16px;line-height:24px;font-weight:600;}
 .dsh-nb-settingsSubtitle{margin:3px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-settingsRoot{margin:2px 0 0;max-width:620px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-dimmed,var(--dsw-alias-label-secondary));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;}
 .dsh-nb-settingsTabs{flex:none;display:flex;gap:2px;padding:8px 16px;border-bottom:.5px solid var(--dsw-alias-border-l1);overflow-x:auto;scrollbar-width:none;}
 .dsh-nb-settingsTabs::-webkit-scrollbar{display:none;}
 .dsh-nb-settingsTab{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap;}
@@ -4370,6 +4426,7 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsTab.isActive{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:500;}
 .dsh-nb-settingsDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-secondary);opacity:.55;}
 .dsh-nb-settingsDot.isActive{background:var(--dsw-alias-brand-primary);opacity:1;}
+.dsh-nb-settingsDot.isError{background:var(--dsw-alias-state-error-primary);opacity:1;}
 .dsh-nb-settingsBody{flex:1;min-height:0;overflow:auto;padding:20px 24px 28px;scrollbar-gutter:stable;}
 .dsh-nb-settingsPanel{display:flex;flex-direction:column;gap:12px;width:100%;max-width:720px;margin:0 auto;}
 .dsh-nb-fieldGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start;}
@@ -4406,7 +4463,7 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-helpWrap{position:relative;display:inline-flex;align-items:center;}
 .dsh-nb-helpBtn{width:16px;height:16px;padding:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;line-height:14px;cursor:pointer;}
 .dsh-nb-helpBtn:hover,.dsh-nb-helpBtn[aria-expanded='true']{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}
-.dsh-nb-helpPop{position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:280px;display:grid;gap:5px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 24px color-mix(in srgb,#000 18%,transparent);font-size:12px;line-height:18px;}
+.dsh-nb-helpPop{position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:280px;display:grid;gap:5px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-shadow-lv2);font-size:12px;line-height:18px;}
 .dsh-nb-helpPop p{margin:0;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-helpLink{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
 .dsh-nb-helpSection{display:grid;gap:4px;padding:10px 0;border-top:.5px solid var(--dsw-alias-border-l1);}
@@ -4415,8 +4472,8 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-settingsFooter{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
 .dsh-nb-settingsStatus{flex:1;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dsh-nb-settingsFooterActions{display:flex;align-items:center;gap:8px;flex:none;}
-.dsh-nb-settingsDiscard{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,#000 30%,transparent);}
-.dsh-nb-settingsDiscardPanel{width:min(380px,100%);padding:18px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 40px color-mix(in srgb,#000 24%,transparent);}
+.dsh-nb-settingsDiscard{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);}
+.dsh-nb-settingsDiscardPanel{width:min(380px,100%);padding:18px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);}
 .dsh-nb-stateActions{display:flex;align-items:center;gap:8px;}
 @media (max-width:760px){
 .dsh-nb-settingsOverlay{padding:8px;}
@@ -4472,7 +4529,7 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:calc(40px + var(--dsh
 .dsh-nb-hint{margin:6px 0 0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-storageHint{max-width:56ch;}
 .dsh-nb-homeActions{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px;}
-.dsh-nb-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border:.5px solid var(--dsw-alias-border-l1);border-radius:16px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;}
+.dsh-nb-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;}
 .dsh-nb-btn:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);}
 .dsh-nb-btn:disabled{opacity:.45;cursor:default;}
 .dsh-nb-btn-primary{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);font-weight:500;}
@@ -4487,11 +4544,11 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:calc(40px + var(--dsh
 .dsh-nb-recentExcerpt{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dsh-nb-recentMeta{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-overlay{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1);}
-.dsh-nb-dialog{box-sizing:border-box;width:min(420px,100%);padding:20px;border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 48px color-mix(in srgb,#000000 30%,transparent);}
+.dsh-nb-dialog{box-sizing:border-box;width:min(420px,100%);padding:20px;border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-elevation-prominent);}
 .dsh-nb-dialogTitle{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:600;}
 .dsh-nb-dialogBody{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
-.dsh-nb-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:25;max-width:70%;padding:7px 14px;border-radius:16px;background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:12px;line-height:18px;box-shadow:0 8px 24px color-mix(in srgb,#000000 18%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dsh-nb-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:25;max-width:70%;padding:7px 14px;border-radius:16px;background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:12px;line-height:18px;box-shadow:var(--dsw-shadow-lv2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 }
 @media (max-width:760px){
 .dsh-nb-page{flex-direction:column;}

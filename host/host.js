@@ -42,6 +42,7 @@ export class NotebookHost {
         .then(() => {
           this.sync = new SyncManager({ settings: this.settings, root: this.settings.getRoot() });
           this.search = new SearchManager({ settings: this.settings, root: this.settings.getRoot() });
+          void this.search.startupRebuild();
         })
         .catch((error) => {
           this.settingsReady = null;

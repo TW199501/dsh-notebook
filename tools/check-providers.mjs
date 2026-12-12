@@ -50,10 +50,16 @@ const server = http.createServer(async (request, response) => {
     if (rest === '/repos/o/r' && request.method === 'GET') {
       return json(response, 200, { private: true, permissions: { push: true } });
     }
-    if (rest === '/repos/o/r/git/ref/heads/main') {
+    if (rest === '/repos/o/public' && request.method === 'GET') {
+      return json(response, 200, { private: false, permissions: { push: true } });
+    }
+    if (rest === '/repos/o/readonly' && request.method === 'GET') {
+      return json(response, 200, { private: true, permissions: { push: false } });
+    }
+    if (rest.startsWith('/repos/o/') && rest.endsWith('/git/ref/heads/main')) {
       return json(response, 200, { object: { sha: 'commit1' } });
     }
-    if (rest === '/repos/o/r/git/trees/commit1') {
+    if (rest.startsWith('/repos/o/') && rest.endsWith('/git/trees/commit1')) {
       return json(response, 200, {
         tree: Array.from(github.files.entries()).map(([file, content]) => ({
           path: file,
@@ -63,9 +69,9 @@ const server = http.createServer(async (request, response) => {
         })),
       });
     }
-    const contents = rest.match(/^\/repos\/o\/r\/contents\/(.+)$/);
-    if (contents) {
-      const remoteFile = contents[1];
+    const contentsIndex = rest.indexOf('/contents/');
+    if (rest.startsWith('/repos/o/') && contentsIndex !== -1) {
+      const remoteFile = rest.slice(contentsIndex + '/contents/'.length);
       if (request.method === 'GET') {
         if (!github.files.has(remoteFile)) return json(response, 404, { message: 'Not Found' });
         const content = github.files.get(remoteFile);
@@ -82,7 +88,7 @@ const server = http.createServer(async (request, response) => {
         return json(response, 200, {});
       }
     }
-    return json(response, 404, { message: 'not mocked' });
+    return json(response, 404, { message: 'not mocked: ' + request.method + ' ' + pathName });
   }
 
   // WebDAV mock ----------------------------------------------------------
@@ -246,6 +252,29 @@ try {
     secrets: { token: 'token' },
   });
   await assertProvider(githubProvider, 'github');
+
+  const publicRepo = createGithub({
+    config: { owner: 'o', repo: 'public', branch: 'main', path: 'notebook', apiBase: `${base}/github` },
+    secrets: { token: 'token' },
+  });
+  const publicTest = await publicRepo.test();
+  assert.equal(publicTest.ok, false, 'public repo is rejected by default');
+  assert.equal(publicTest.code, 'sync/public-repo');
+  const publicAllowed = createGithub({
+    config: { owner: 'o', repo: 'public', branch: 'main', path: 'notebook', allowPublic: true, apiBase: `${base}/github` },
+    secrets: { token: 'token' },
+  });
+  const publicAllowedTest = await publicAllowed.test();
+  assert.equal(publicAllowedTest.code, undefined);
+  assert.equal(publicAllowedTest.ok, true, 'public repo allowed when allowPublic is set');
+
+  const readonlyRepo = createGithub({
+    config: { owner: 'o', repo: 'readonly', branch: 'main', path: 'notebook', apiBase: `${base}/github` },
+    secrets: { token: 'token' },
+  });
+  const readonlyTest = await readonlyRepo.test();
+  assert.equal(readonlyTest.ok, false, 'read-only repo is rejected');
+  assert.equal(readonlyTest.code, 'sync/not-private');
 
   const webdavProvider = createWebdav({
     config: { baseUrl: `${base}/webdav`, path: 'notebook', username: 'u' },

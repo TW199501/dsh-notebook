@@ -97,10 +97,18 @@ export function createProvider({ config, secrets }) {
       try {
         const info = await repoInfo();
         if (info.private !== true && config.allowPublic !== true) {
-          return { ok: false, detail: 'Repository is public; enable "allow public" or use a private repository.' };
+          return {
+            ok: false,
+            code: 'sync/public-repo',
+            detail: 'Repository is public; enable "allow public" or use a private repository.',
+          };
         }
         if (info.permissions?.push !== true) {
-          return { ok: false, detail: 'Token can read this repository but has no push permission.' };
+          return {
+            ok: false,
+            code: 'sync/not-private',
+            detail: 'Token can read this repository but has no push permission.',
+          };
         }
         await branchSha();
         return { ok: true, detail: `GitHub ${owner}/${repo} is ready.` };

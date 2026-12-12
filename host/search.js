@@ -107,8 +107,8 @@ export class SearchManager {
     }
     const effective = mode === 'auto' ? (sqlite && notes > 2000 && builtAt !== null ? 'fts' : 'ripgrep') : mode;
     return {
-      mode,
-      effective,
+      mode: effective,
+      configured: mode,
       notes,
       builtAt,
       building: this.building,
@@ -116,6 +116,19 @@ export class SearchManager {
       sqlite,
       lastError: this.lastError,
     };
+  }
+
+  /**
+   * Build the index once on startup when SQLite is available and the index is
+   * missing. Small notebooks keep ripgrep until the index is ready; large ones
+   * (auto mode, > 2,000 notes) switch to FTS as soon as it is built.
+   */
+  async startupRebuild() {
+    if (this.config().mode === 'off') return;
+    if (!(await this.sqliteAvailable())) return;
+    const status = await this.status();
+    if (status.builtAt !== null || status.building) return;
+    await this.rebuild();
   }
 
   async rebuild() {

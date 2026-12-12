@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "笔记本",
-    "description": "檔案化的 Markdown 筆記本：筆記是資料夾中的 .md 檔，使用 TipTap 所見即所得編輯器。可從「儲存設定」選擇根目錄，並選擇以 GitHub、Google 雲盤、WebDAV 或 S3 相容儲存同步；搜尋使用 ripgrep，大型筆記本可建立可重建的 SQLite FTS 索引。1.3.0 尚未發版。"
+    "description": "文件化的 Markdown 笔记本：笔记是文件夹中的 .md 文件，使用 TipTap 所见即所得编辑器。可从「存储设置」选择根目录，并选择以 GitHub、Google 云盘、WebDAV 或 S3 兼容存储同步；搜索使用 ripgrep，大型笔记本可建立可重建的 SQLite FTS 索引。1.3.0 尚未发布。"
   }
 }

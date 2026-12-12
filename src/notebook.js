@@ -3819,21 +3819,7 @@ function createPlugin() {
           ),
           providerHead(provider),
           provider === 'google'
-            ? h(
-                'label',
-                { className: 'dsh-nb-field' },
-                h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsMode')),
-                h(
-                  'select',
-                  {
-                    className: 'dsh-nb-settingsInput',
-                    value: config.mode === 'service' ? 'service' : 'oauth',
-                    onChange: (event) => updateProvider('google', { mode: event.target.value }),
-                  },
-                  h('option', { value: 'oauth' }, t('settingsModeOauth')),
-                  h('option', { value: 'service', disabled: true }, t('settingsModeService')),
-                ),
-              )
+            ? h('p', { className: 'dsh-nb-settingsHint' }, t('settingsMode') + ' \u00b7 ' + t('settingsModeOauth'))
             : null,
           fields,
           testRow(provider),

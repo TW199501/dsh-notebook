@@ -98,6 +98,10 @@ const sandbox = {
   console,
   setTimeout,
   clearTimeout,
+  setInterval,
+  clearInterval,
+  AbortController,
+  TextEncoder,
   URL,
   Blob: class Blob {},
   navigator: {
@@ -131,14 +135,80 @@ const plugin = definition.factory((request) => {
 });
 check(unexpected.size === 0, `unexpected external modules: ${[...unexpected].join(', ')}`);
 check(Array.isArray(plugin.inject), 'the plugin must declare its services');
-for (const service of ['slots', 'locale']) {
+for (const service of ['slots', 'locale', 'connection']) {
   check(plugin.inject?.includes(service), `the plugin does not inject the ${service} service`);
 }
 
 const dictionaries = new Map();
 const registrations = [];
 const cleanups = [];
+const notebookFiles = new Map();
+const notebookFolders = new Set();
+let notebookVersion = 0;
+const fakeRpc = {
+  async call(channel, endpoint, payload) {
+    if (channel !== '/notebook') throw new Error(`unexpected channel ${channel}`);
+    const now = Date.now();
+    if (endpoint === 'tree') {
+      return {
+        ok: true,
+        value: {
+          folders: Array.from(notebookFolders).map((folder) => ({ path: folder })),
+          notes: Array.from(notebookFiles.entries()).map(([notePath, file]) => ({
+            path: notePath,
+            folder: notePath.includes('/') ? notePath.slice(0, notePath.lastIndexOf('/')) : null,
+            title: notePath.slice(notePath.lastIndexOf('/') + 1).replace(/\.md$/i, ''),
+            updatedAt: file.updatedAt,
+            bytes: new TextEncoder().encode(file.content).length,
+          })),
+        },
+      };
+    }
+    if (endpoint === 'note.create') {
+      const folder = payload.folder === null ? '' : payload.folder;
+      const base = String(payload.title || 'Untitled');
+      let name = `${base}.md`;
+      let index = 2;
+      while (notebookFiles.has(folder === '' ? name : `${folder}/${name}`)) {
+        name = `${base} (${index}).md`;
+        index += 1;
+      }
+      const notePath = folder === '' ? name : `${folder}/${name}`;
+      notebookVersion += 1;
+      notebookFiles.set(notePath, { content: '', version: `v${notebookVersion}`, updatedAt: now });
+      return { ok: true, value: { path: notePath, updatedAt: now, version: `v${notebookVersion}` } };
+    }
+    if (endpoint === 'note.write') {
+      const file = notebookFiles.get(payload.path);
+      if (!file) return { ok: false, error: { code: 'notebook/not-found', message: 'missing', details: {} } };
+      if (payload.baseVersion !== undefined && payload.baseVersion !== file.version) {
+        return { ok: false, error: { code: 'notebook/conflict', message: 'conflict', details: { path: payload.path, content: file.content, version: file.version } } };
+      }
+      notebookVersion += 1;
+      file.content = payload.content;
+      file.version = `v${notebookVersion}`;
+      file.updatedAt = now;
+      return { ok: true, value: { path: payload.path, updatedAt: now, version: file.version } };
+    }
+    if (endpoint === 'note.read') {
+      const file = notebookFiles.get(payload.path);
+      if (!file) return { ok: false, error: { code: 'notebook/not-found', message: 'missing', details: {} } };
+      return { ok: true, value: { path: payload.path, content: file.content, updatedAt: file.updatedAt, version: file.version } };
+    }
+    if (endpoint === 'folder.create') {
+      const parent = payload.parent === null ? '' : payload.parent;
+      const name = String(payload.name || 'New folder');
+      const folderPath = parent === '' ? name : `${parent}/${name}`;
+      notebookFolders.add(folderPath);
+      return { ok: true, value: { path: folderPath } };
+    }
+    return { ok: false, error: { code: 'notebook/not-found', message: `fake RPC has no ${endpoint}`, details: {} } };
+  },
+};
 const ctx = {
+  get(name) {
+    return name === 'connection' ? { rpc: fakeRpc } : undefined;
+  },
   effect(callback) {
     const cleanup = callback();
     if (typeof cleanup === 'function') cleanups.push(cleanup);
@@ -189,39 +259,46 @@ check(typeof main?.component === 'function', 'the main slot has no page componen
 check(sidebar?.options.id === 'notebook', 'the sidebar entry id is not notebook');
 check(sidebar?.options.order === 30, 'the sidebar entry is not at order 30');
 check(typeof sidebar?.options.label === 'function' && sidebar.options.label() !== '', 'the sidebar entry has no localized label');
-const stored = storage.get('dsh.notebook.v1');
-check(typeof stored === 'string', 'the first-run notebook seed was not written');
-if (typeof stored === 'string') {
-  try {
-    const data = JSON.parse(stored);
-    check(Array.isArray(data.notes) && data.notes.length === 1, 'the seed does not contain exactly one welcome note');
-    check(data.notes?.[0]?.folderId === null, 'the welcome note should live at the notebook root');
-  } catch (error) {
-    problems.push(`the stored notebook seed is not JSON: ${error.message}`);
-  }
-}
 const injected = typeof main?.options.inject === 'function' ? main.options.inject() : {};
 const store = injected.notebook;
 check(store !== undefined && typeof store.getSnapshot === 'function', 'the main slot does not inject the notebook store');
 if (store !== undefined) {
-  const snapshot = store.getSnapshot();
-  check(snapshot.treeCollapsed === false, 'the notebook contents should start expanded');
-  check(snapshot.treeWidth === 272, `the default contents width is ${snapshot.treeWidth}, expected 272`);
+  const waitFor = async (predicate, timeout = 2000) => {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('timed out waiting for the notebook store');
+  };
+  await waitFor(() => store.getSnapshot().loading === false && store.getSnapshot().notes.length === 1);
+  const seeded = store.getSnapshot();
+  check(seeded.notes.length === 1, 'the first-run remote seed did not create exactly one note');
+  check(notebookFiles.size === 1, 'the first-run seed did not reach the remote file layer');
+  check(seeded.treeCollapsed === false, 'the notebook contents should start expanded');
+  check(seeded.treeWidth === 272, `the default contents width is ${seeded.treeWidth}, expected 272`);
+
+  const noteId = seeded.notes[0].id;
+  store.updateNoteContent(noteId, '# edited');
+  const saved = await store.flush();
+  check(saved === true, 'flush() did not save the note');
+  check(notebookFiles.get(noteId)?.content === '# edited', 'the edited note was not written to the remote layer');
+
   store.setTreeCollapsed(true);
   store.setTreeWidth(340);
   check(store.getSnapshot().treeCollapsed === true, 'setTreeCollapsed did not update the snapshot');
   check(store.getSnapshot().treeWidth === 340, 'setTreeWidth did not update the snapshot');
-  store.flush();
+  await new Promise((resolve) => setTimeout(resolve, 300));
   try {
-    const saved = JSON.parse(storage.get('dsh.notebook.v1'));
-    check(saved.ui.treeCollapsed === true, 'the collapsed contents state was not persisted');
-    check(saved.ui.treeWidth === 340, 'the contents width was not persisted');
+    const savedUi = JSON.parse(storage.get('dsh.notebook.ui.v1'));
+    check(savedUi.treeCollapsed === true, 'the collapsed contents state was not persisted');
+    check(savedUi.treeWidth === 340, 'the contents width was not persisted');
   } catch (error) {
-    problems.push(`the persisted notebook settings are not JSON: ${error.message}`);
+    problems.push(`the persisted UI settings are not JSON: ${error.message}`);
   }
+  check(!storage.has('dsh.notebook.v1'), 'the old localStorage note store should not be written');
   store.setTreeCollapsed(false);
   store.setTreeWidth(272);
-  store.flush();
 }
 
 for (const cleanup of cleanups.reverse()) {

@@ -50,7 +50,61 @@ function createPlugin() {
       editorPlaceholder: 'Start writing…',
       saving: 'Saving…',
       savedAt: 'Saved {time}',
-      saveFailed: 'Not saved — storage is full',
+      saveFailed: 'Could not save. Try again.',
+      loadFailed: 'Could not load this note.',
+      loadingNotebook: 'Loading notebook…',
+      loadingNote: 'Loading note…',
+      storageUnavailable: 'File storage is unavailable',
+      storageUnavailableHint: 'The notebook could not reach its folder. Retry, or check the storage settings.',
+      retry: 'Retry',
+      settingsOpen: 'Storage settings',
+      settingsTitle: 'Storage settings',
+      settingsSubtitle: 'Choose where notes are stored and how they sync.',
+      settingsTabLocal: 'Local',
+      settingsTabGoogle: 'Google Drive',
+      settingsTabGithub: 'GitHub',
+      settingsTabWebdav: 'WebDAV',
+      settingsTabS3: 'S3',
+      settingsTabHelp: 'Setup guide',
+      settingsPathLabel: 'Notebook folder',
+      settingsBrowse: 'Browse…',
+      settingsSubfolder: 'Create a dsh-notebook subfolder',
+      settingsValidate: 'Check folder',
+      settingsValidating: 'Checking…',
+      settingsValidationOk: 'Folder is usable.',
+      settingsValidationMissing: 'Folder does not exist yet; it will be created on save.',
+      settingsValidationError: 'Folder is not usable.',
+      settingsSearchLabel: 'Search',
+      settingsSearchAuto: 'Auto',
+      settingsSearchRipgrep: 'ripgrep',
+      settingsSearchOff: 'Off',
+      settingsSearchComingSoon: 'Search arrives with milestone D; ripgrep will be the default until then.',
+      settingsProviderComingSoon: 'This sync provider will be enabled in a later milestone.',
+      settingsProviderDisabled: 'Not configured',
+      settingsHelpIntro: 'Use the ? buttons next to each field for a quick answer, or read the full setup steps below.',
+      settingsHelpLocal: 'Local folder\n- Pick any absolute folder (or type ~/...).\n- The folder is created on save when it does not exist.\n- dsh-learning-tutor can point at the same folder.',
+      settingsHelpGoogle: 'Google Drive\n- Create an OAuth client in Google Cloud Console.\n- Enable the Drive API and use the drive.file scope.\n- OAuth refresh tokens in testing mode may expire after 7 days.',
+      settingsHelpGithub: 'GitHub\n- Create a personal access token with the repo scope.\n- Private repositories only unless you explicitly allow public ones.\n- The token is written to secrets, never to settings.json.',
+      settingsHelpWebdav: 'WebDAV\n- Enter the collection URL, for example https://cloud.example.com/remote.php/dav/files/user.\n- Use an app password when your provider supports one.\n- The notebook path is created below that URL.',
+      settingsHelpS3: 'S3-compatible storage\n- Works with AWS S3, Cloudflare R2 and MinIO.\n- Use an access key limited to the bucket and prefix.\n- The prefix is created on the first sync.',
+      settingsViewFull: 'Open the full guide',
+      settingsSave: 'Save and apply',
+      settingsSaving: 'Saving…',
+      settingsSaved: 'No unsaved changes',
+      settingsDirty: 'Unsaved changes',
+      settingsSaveFailed: 'Could not save the settings.',
+      settingsLoadFailed: 'Could not load the settings.',
+      settingsDiscardTitle: 'Discard unsaved changes?',
+      settingsDiscardBody: 'Your changes to the storage settings will be lost.',
+      settingsDiscardConfirm: 'Discard',
+      settingsPickerUnavailable: 'No folder picker is available here; type the path directly.',
+      settingsCurrentRoot: 'Current folder: {dir}',
+      helpDirTitle: 'Folder path',
+      helpDirText: 'Absolute path (or ~/...) to the folder that holds the notes. It is created on save if missing.',
+      helpSubfolderTitle: 'Subfolder',
+      helpSubfolderText: 'When enabled, notes live in <chosen folder>/dsh-notebook so other files in the parent stay separate.',
+      helpSearchTitle: 'Search mode',
+      helpSearchText: 'Auto uses the SQLite index for large notebooks and ripgrep otherwise. Search itself arrives in a later milestone.',
       characters: '{count} characters',
       lines: '{count} lines',
       updatedAt: 'Updated {time}',
@@ -160,7 +214,61 @@ function createPlugin() {
       editorPlaceholder: '开始输入…',
       saving: '保存中…',
       savedAt: '已保存 {time}',
-      saveFailed: '未保存：存储空间已满',
+      saveFailed: '保存失败，请再试一次。',
+      loadFailed: '无法载入这篇笔记。',
+      loadingNotebook: '正在载入笔记本…',
+      loadingNote: '正在载入笔记…',
+      storageUnavailable: '文件存储不可用',
+      storageUnavailableHint: '笔记本无法连接到数据夹。请重试，或检查存储设置。',
+      retry: '重试',
+      settingsOpen: '存储设置',
+      settingsTitle: '存储设置',
+      settingsSubtitle: '选择笔记的存放位置与同步方式。',
+      settingsTabLocal: '本地',
+      settingsTabGoogle: 'Google 云盘',
+      settingsTabGithub: 'GitHub',
+      settingsTabWebdav: 'WebDAV',
+      settingsTabS3: 'S3',
+      settingsTabHelp: '设置说明',
+      settingsPathLabel: '笔记本文件夹',
+      settingsBrowse: '浏览…',
+      settingsSubfolder: '创建 dsh-notebook 子文件夹',
+      settingsValidate: '验证文件夹',
+      settingsValidating: '检查中…',
+      settingsValidationOk: '文件夹可用。',
+      settingsValidationMissing: '文件夹尚不存在，保存时会创建。',
+      settingsValidationError: '文件夹不可用。',
+      settingsSearchLabel: '搜索',
+      settingsSearchAuto: '自动',
+      settingsSearchRipgrep: 'ripgrep',
+      settingsSearchOff: '关闭',
+      settingsSearchComingSoon: '搜索会在里程碑 D 加入，在此之前默认使用 ripgrep。',
+      settingsProviderComingSoon: '此同步方式会在后续里程碑启用。',
+      settingsProviderDisabled: '未设置',
+      settingsHelpIntro: '每个字段旁的 ? 可看简短说明；完整步骤在下方。',
+      settingsHelpLocal: '本地文件夹\n- 选择任意绝对路径（或输入 ~/...）。\n- 文件夹不存在时会在保存后创建。\n- dsh-learning-tutor 可以指向同一个文件夹。',
+      settingsHelpGoogle: 'Google 云盘\n- 在 Google Cloud Console 建立 OAuth 客户端。\n- 启用 Drive API，scope 使用 drive.file。\n- 测试模式的 refresh token 可能 7 天后失效。',
+      settingsHelpGithub: 'GitHub\n- 建立具有 repo scope 的 personal access token。\n- 默认只允许私有仓库；公开仓库需要明确勾选。\n- token 写入 secrets，不会写进 settings.json。',
+      settingsHelpWebdav: 'WebDAV\n- 输入集合 URL，例如 https://cloud.example.com/remote.php/dav/files/user。\n- 供应商支持时请使用应用密码。\n- 笔记本路径会建立在该 URL 下。',
+      settingsHelpS3: 'S3 兼容存储\n- 支持 AWS S3、Cloudflare R2 与 MinIO。\n- 使用只允许该 bucket 与 prefix 的 access key。\n- prefix 会在第一次同步时建立。',
+      settingsViewFull: '查看完整教学',
+      settingsSave: '保存并应用',
+      settingsSaving: '保存中…',
+      settingsSaved: '没有未保存的变更',
+      settingsDirty: '有未保存的变更',
+      settingsSaveFailed: '无法保存设置。',
+      settingsLoadFailed: '无法载入设置。',
+      settingsDiscardTitle: '放弃未保存的变更？',
+      settingsDiscardBody: '你对存储设置的变更会丢失。',
+      settingsDiscardConfirm: '放弃',
+      settingsPickerUnavailable: '此环境没有文件夹选择器，请直接输入路径。',
+      settingsCurrentRoot: '目前文件夹：{dir}',
+      helpDirTitle: '文件夹路径',
+      helpDirText: '存放笔记的绝对路径（或 ~/...）。不存在时会在保存后创建。',
+      helpSubfolderTitle: '子文件夹',
+      helpSubfolderText: '启用后笔记放在 <选择的文件夹>/dsh-notebook，父文件夹中的其他文件不会被混在一起。',
+      helpSearchTitle: '搜索模式',
+      helpSearchText: '自动模式在大型笔记本使用 SQLite 索引，否则使用 ripgrep。搜索功能会在后续里程碑加入。',
       characters: '{count} 个字符',
       lines: '{count} 行',
       updatedAt: '更新于 {time}',
@@ -270,7 +378,61 @@ function createPlugin() {
       editorPlaceholder: '開始輸入…',
       saving: '儲存中…',
       savedAt: '已儲存 {time}',
-      saveFailed: '未儲存：儲存空間已滿',
+      saveFailed: '儲存失敗，請再試一次。',
+      loadFailed: '無法載入這篇筆記。',
+      loadingNotebook: '正在載入筆記本…',
+      loadingNote: '正在載入筆記…',
+      storageUnavailable: '檔案儲存不可用',
+      storageUnavailableHint: '筆記本無法連線到資料夾。請重試，或檢查儲存設定。',
+      retry: '重試',
+      settingsOpen: '儲存設定',
+      settingsTitle: '儲存設定',
+      settingsSubtitle: '選擇筆記的存放位置與同步方式。',
+      settingsTabLocal: '本地',
+      settingsTabGoogle: 'Google 雲盤',
+      settingsTabGithub: 'GitHub',
+      settingsTabWebdav: 'WebDAV',
+      settingsTabS3: 'S3',
+      settingsTabHelp: '設定說明',
+      settingsPathLabel: '筆記本資料夾',
+      settingsBrowse: '瀏覽…',
+      settingsSubfolder: '建立 dsh-notebook 子資料夾',
+      settingsValidate: '驗證資料夾',
+      settingsValidating: '檢查中…',
+      settingsValidationOk: '資料夾可用。',
+      settingsValidationMissing: '資料夾尚不存在，儲存時會建立。',
+      settingsValidationError: '資料夾不可用。',
+      settingsSearchLabel: '搜尋',
+      settingsSearchAuto: '自動',
+      settingsSearchRipgrep: 'ripgrep',
+      settingsSearchOff: '關閉',
+      settingsSearchComingSoon: '搜尋會在里程碑 D 加入，在此之前預設使用 ripgrep。',
+      settingsProviderComingSoon: '此同步方式會在後續里程碑啟用。',
+      settingsProviderDisabled: '未設定',
+      settingsHelpIntro: '每個欄位旁的 ? 可看簡短說明；完整步驟在下方。',
+      settingsHelpLocal: '本地資料夾\n- 選擇任意絕對路徑（或輸入 ~/...）。\n- 資料夾不存在時會在儲存後建立。\n- dsh-learning-tutor 可以指向同一個資料夾。',
+      settingsHelpGoogle: 'Google 雲盤\n- 在 Google Cloud Console 建立 OAuth 用戶端。\n- 啟用 Drive API，scope 使用 drive.file。\n- 測試模式的 refresh token 可能 7 天後失效。',
+      settingsHelpGithub: 'GitHub\n- 建立具有 repo scope 的 personal access token。\n- 預設只允許私有倉庫；公開倉庫需要明確勾選。\n- token 寫入 secrets，不會寫進 settings.json。',
+      settingsHelpWebdav: 'WebDAV\n- 輸入集合 URL，例如 https://cloud.example.com/remote.php/dav/files/user。\n- 供應商支援時請使用應用密碼。\n- 筆記本路徑會建立在該 URL 下。',
+      settingsHelpS3: 'S3 相容儲存\n- 支援 AWS S3、Cloudflare R2 與 MinIO。\n- 使用只允許該 bucket 與 prefix 的 access key。\n- prefix 會在第一次同步時建立。',
+      settingsViewFull: '查看完整教學',
+      settingsSave: '儲存並套用',
+      settingsSaving: '儲存中…',
+      settingsSaved: '沒有未儲存的變更',
+      settingsDirty: '有未儲存的變更',
+      settingsSaveFailed: '無法儲存設定。',
+      settingsLoadFailed: '無法載入設定。',
+      settingsDiscardTitle: '放棄未儲存的變更？',
+      settingsDiscardBody: '你對儲存設定的變更會遺失。',
+      settingsDiscardConfirm: '放棄',
+      settingsPickerUnavailable: '此環境沒有資料夾選擇器，請直接輸入路徑。',
+      settingsCurrentRoot: '目前資料夾：{dir}',
+      helpDirTitle: '資料夾路徑',
+      helpDirText: '存放筆記的絕對路徑（或 ~/...）。不存在時會在儲存後建立。',
+      helpSubfolderTitle: '子資料夾',
+      helpSubfolderText: '啟用後筆記放在 <選擇的資料夾>/dsh-notebook，父資料夾中的其他檔案不會混在一起。',
+      helpSearchTitle: '搜尋模式',
+      helpSearchText: '自動模式在大型筆記本使用 SQLite 索引，否則使用 ripgrep。搜尋功能會在後續里程碑加入。',
       characters: '{count} 個字元',
       lines: '{count} 行',
       updatedAt: '更新於 {time}',
@@ -516,22 +678,129 @@ function createPlugin() {
       }
     }
 
+    const UI_STORAGE_KEY = 'dsh.notebook.ui.v1';
+    const MIGRATED_KEY = 'dsh.notebook.migrated';
+
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function pathParent(relative) {
+      if (relative === null || relative === undefined || relative === '') return null;
+      const index = relative.lastIndexOf('/');
+      return index === -1 ? null : relative.slice(0, index);
+    }
+
+    function pathName(relative) {
+      if (relative === null || relative === undefined || relative === '') return '';
+      return relative.slice(relative.lastIndexOf('/') + 1);
+    }
+
+    function expandPathAncestors(relative, expanded) {
+      let cursor = pathParent(relative);
+      let guard = 0;
+      while (cursor !== null && guard < 200) {
+        expanded[cursor] = true;
+        cursor = pathParent(cursor);
+        guard += 1;
+      }
+      return expanded;
+    }
+
+    function errorMessage(error) {
+      if (error === null || error === undefined) return 'Unknown error';
+      return typeof error.message === 'string' && error.message !== '' ? error.message : String(error);
+    }
+
+    function readLegacyData() {
+      const text = safeStorageGet(STORAGE_KEY);
+      if (!text) return null;
+      try {
+        return JSON.parse(text);
+      } catch (error) {
+        return null;
+      }
+    }
+
     /**
-     * Plugin-scoped notebook store: one immutable snapshot plus narrow actions.
-     * UI selection is persisted beside the data, so reopening the panel returns
-     * to the same note. Saves coalesce while typing and flush on demand.
+     * Plugin-scoped notebook store backed by the Host `/notebook` RPC channel.
+     * Paths are both the persisted identity and the UI id: folders use their
+     * relative directory path and notes use their `.md` path.
      */
-    function createNotebookStore() {
-      const raw = readStoredData();
-      let state = Object.assign(normalizeData(raw), {
+    function createNotebookStore(ctx, t) {
+      const getConnection = () => {
+        try {
+          return ctx.get('connection');
+        } catch (error) {
+          return ctx.connection;
+        }
+      };
+      const rpc = {
+        async call(endpoint, payload, timeout = 20000) {
+          const connection = getConnection();
+          if (connection === null || connection === undefined || !connection.rpc || typeof connection.rpc.call !== 'function') {
+            const failure = new Error('File storage is unavailable');
+            failure.code = 'notebook/storage-unavailable';
+            throw failure;
+          }
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), timeout);
+          try {
+            const result = await connection.rpc.call('/notebook', endpoint, payload, controller.signal);
+            if (result === null || result === undefined || result.ok !== true) {
+              const failure = new Error(errorMessage(result?.error?.message || 'Notebook request failed'));
+              failure.code = result?.error?.code || 'notebook/io';
+              failure.details = result?.error?.details || {};
+              throw failure;
+            }
+            return result.value;
+          } finally {
+            clearTimeout(timer);
+          }
+        },
+      };
+
+      let state = {
+        folders: [],
+        notes: [],
+        activeNoteId: null,
+        activeFolderId: null,
+        expanded: {},
+        treeCollapsed: false,
+        treeWidth: 272,
         query: '',
+        loading: true,
+        storageError: null,
+        noteLoading: false,
+        noteError: null,
         dirty: false,
+        saving: false,
         saveError: null,
-      });
+        savedAt: null,
+      };
       const listeners = new Set();
-      let saveTimer = null;
       let disposed = false;
+      let saveTimer = null;
+      let saveTimerNoteId = null;
+      let uiTimer = null;
+      let pollTimer = null;
+      let pollBusy = false;
       let seedText = null;
+      let loadToken = 0;
+      let initialized = false;
 
       function emit() {
         for (const listener of Array.from(listeners)) {
@@ -543,45 +812,9 @@ function createPlugin() {
         }
       }
 
-      function persist() {
-        saveTimer = null;
-        if (disposed) return;
-        const savedAt = Date.now();
-        const payload = {
-          version: 1,
-          folders: state.folders,
-          notes: state.notes,
-          ui: {
-            activeNoteId: state.activeNoteId,
-            activeFolderId: state.activeFolderId,
-            expanded: state.expanded,
-            seeded: state.seeded,
-            savedAt,
-            treeCollapsed: state.treeCollapsed,
-            treeWidth: state.treeWidth,
-          },
-        };
-        let saved = false;
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-          saved = true;
-        } catch (error) {
-          saved = false;
-        }
-        state = saved
-          ? Object.assign({}, state, { dirty: false, saveError: null, savedAt })
-          : Object.assign({}, state, { saveError: 'storage' });
-        emit();
-      }
-
-      function commit(patch) {
+      function setState(patch) {
         state = Object.assign({}, state, patch);
         emit();
-        if (saveTimer === null) saveTimer = setTimeout(persist, SAVE_DELAY);
-      }
-
-      function touch(patch) {
-        commit(Object.assign({ dirty: true }, patch));
       }
 
       function folderById(id) {
@@ -592,173 +825,372 @@ function createPlugin() {
         return state.notes.find((note) => note.id === id) || null;
       }
 
-      function expandAncestors(folderId, expanded) {
-        let cursor = folderId;
-        let guard = 0;
-        while (cursor !== null && guard < 200) {
-          expanded[cursor] = true;
-          const folder = folderById(cursor);
-          cursor = folder ? folder.parentId : null;
-          guard += 1;
-        }
-        return expanded;
+      function uiSnapshot() {
+        return {
+          activeNoteId: state.activeNoteId,
+          activeFolderId: state.activeFolderId,
+          expanded: state.expanded,
+          treeCollapsed: state.treeCollapsed,
+          treeWidth: state.treeWidth,
+        };
       }
 
-      function selectNote(id) {
+      function persistUi() {
+        if (uiTimer !== null) clearTimeout(uiTimer);
+        uiTimer = setTimeout(() => {
+          uiTimer = null;
+          safeStorageSet(UI_STORAGE_KEY, JSON.stringify(uiSnapshot()));
+        }, 250);
+      }
+
+      function loadUi() {
+        let stored = null;
+        const text = safeStorageGet(UI_STORAGE_KEY);
+        if (text !== null) {
+          try {
+            stored = JSON.parse(text);
+          } catch (error) {
+            stored = null;
+          }
+        }
+        if (stored === null) {
+          const legacy = readLegacyData();
+          stored = legacy && legacy.ui && typeof legacy.ui === 'object' ? legacy.ui : null;
+        }
+        if (stored === null || typeof stored !== 'object') return;
+        const expanded = {};
+        if (stored.expanded && typeof stored.expanded === 'object') {
+          for (const key of Object.keys(stored.expanded)) {
+            if (stored.expanded[key] === false) expanded[key] = false;
+            else if (stored.expanded[key] === true) expanded[key] = true;
+          }
+        }
+        const width = Number(stored.treeWidth);
+        state = Object.assign({}, state, {
+          activeNoteId: typeof stored.activeNoteId === 'string' ? stored.activeNoteId : null,
+          activeFolderId: typeof stored.activeFolderId === 'string' ? stored.activeFolderId : null,
+          expanded,
+          treeCollapsed: stored.treeCollapsed === true,
+          treeWidth: Number.isFinite(width) ? Math.min(480, Math.max(200, Math.round(width))) : 272,
+        });
+      }
+
+      function mapTree(tree) {
+        const folders = (Array.isArray(tree?.folders) ? tree.folders : []).map((entry) => ({
+          id: entry.path,
+          path: entry.path,
+          name: pathName(entry.path),
+          parentId: pathParent(entry.path),
+        }));
+        const previous = new Map(state.notes.map((note) => [note.path, note]));
+        const notes = (Array.isArray(tree?.notes) ? tree.notes : []).map((entry) => {
+          const old = previous.get(entry.path);
+          return {
+            id: entry.path,
+            path: entry.path,
+            title: entry.title,
+            folderId: entry.folder,
+            updatedAt: entry.updatedAt,
+            bytes: entry.bytes,
+            content: old ? old.content : undefined,
+            version: old ? old.version : undefined,
+          };
+        });
+        return { folders, notes };
+      }
+
+      async function refreshTree(options = {}) {
+        const { selectActive = true } = options;
+        const tree = await rpc.call('tree', {});
+        const next = mapTree(tree);
+        const folderIds = new Set(next.folders.map((folder) => folder.id));
+        let activeNoteId = state.activeNoteId;
+        let activeNote = next.notes.find((note) => note.id === activeNoteId) || null;
+        if (activeNote === null) activeNoteId = null;
+        let activeFolderId = state.activeFolderId;
+        if (activeFolderId !== null && !folderIds.has(activeFolderId)) activeFolderId = null;
+        let expanded = Object.assign({}, state.expanded);
+        if (activeNote !== null) expandPathAncestors(activeNote.path, expanded);
+
+        const activeChanged =
+          activeNoteId !== null &&
+          (activeNote === null ||
+            state.notes.find((note) => note.id === activeNoteId)?.updatedAt !== activeNote.updatedAt);
+        setState({ folders: next.folders, notes: next.notes, activeNoteId, activeFolderId, expanded });
+        if (selectActive && activeNoteId !== null && (activeChanged || activeNote.content === undefined) && !state.dirty) {
+          await loadNote(activeNoteId);
+        }
+        return next;
+      }
+
+      async function loadNote(id) {
+        const token = ++loadToken;
+        setState({ noteLoading: true, noteError: null });
+        try {
+          const data = await rpc.call('note.read', { path: id });
+          if (token !== loadToken || disposed) return;
+          setState({
+            notes: state.notes.map((note) =>
+              note.id === id
+                ? Object.assign({}, note, {
+                    content: data.content,
+                    version: data.version,
+                    updatedAt: data.updatedAt,
+                    bytes: new TextEncoder().encode(data.content).length,
+                  })
+                : note,
+            ),
+            noteLoading: false,
+            noteError: null,
+          });
+        } catch (error) {
+          if (token !== loadToken || disposed) return;
+          setState({ noteLoading: false, noteError: errorMessage(error) });
+        }
+      }
+
+      function scheduleSave(noteId) {
+        saveTimerNoteId = noteId;
+        if (saveTimer !== null) clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          saveTimer = null;
+          void saveNote(saveTimerNoteId);
+        }, SAVE_DELAY);
+      }
+
+      async function saveNote(noteId) {
+        if (disposed) return true;
+        const note = noteById(noteId);
+        if (note === null || note.content === undefined) return true;
+        const content = note.content;
+        setState({ saving: true, saveError: null });
+        try {
+          const result = await rpc.call('note.write', {
+            path: noteId,
+            content,
+            baseVersion: note.version,
+          });
+          const current = noteById(noteId);
+          const stillDirty = current !== null && current.content !== content;
+          setState({
+            notes: state.notes.map((candidate) =>
+              candidate.id === noteId
+                ? Object.assign({}, candidate, {
+                    version: result.version,
+                    updatedAt: result.updatedAt,
+                    bytes: new TextEncoder().encode(content).length,
+                  })
+                : candidate,
+            ),
+            saving: false,
+            dirty: stillDirty,
+            saveError: null,
+            savedAt: Date.now(),
+          });
+          if (stillDirty) scheduleSave(noteId);
+          return true;
+        } catch (error) {
+          if (error?.code === 'notebook/conflict') {
+            setState({ saving: false, dirty: true, saveError: 'conflict' });
+          } else {
+            setState({ saving: false, dirty: true, saveError: errorMessage(error) });
+          }
+          return false;
+        }
+      }
+
+      async function flush() {
+        if (saveTimer !== null) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        if (state.activeNoteId === null) return state.saveError === null;
+        return saveNote(saveTimerNoteId ?? state.activeNoteId);
+      }
+
+      async function selectNote(id) {
         const note = noteById(id);
-        if (!note) return;
-        const expanded = expandAncestors(note.folderId, Object.assign({}, state.expanded));
-        commit({ activeNoteId: note.id, activeFolderId: note.folderId, expanded });
+        if (note === null) return;
+        if (state.dirty && state.activeNoteId !== null && state.activeNoteId !== id) {
+          await flush();
+        }
+        const expanded = expandPathAncestors(note.folderId, Object.assign({}, state.expanded));
+        setState({ activeNoteId: note.id, activeFolderId: note.folderId, expanded });
+        persistUi();
+        if (note.content === undefined) await loadNote(note.id);
       }
 
       function selectFolder(id) {
         if (id !== null && !folderById(id)) return;
-        const expanded = expandAncestors(id, Object.assign({}, state.expanded));
-        commit({ activeFolderId: id, activeNoteId: null, expanded });
+        const expanded = id === null ? state.expanded : expandPathAncestors(id, Object.assign({}, state.expanded));
+        if (state.dirty && state.activeNoteId !== null) void flush();
+        setState({ activeFolderId: id, activeNoteId: null, expanded });
+        persistUi();
       }
 
       function toggleFolder(id) {
         const expanded = Object.assign({}, state.expanded);
         expanded[id] = expanded[id] === false;
-        commit({ expanded });
+        setState({ expanded });
+        persistUi();
       }
 
-      function createFolder(parentId) {
-        const parent = parentId === null || parentId === undefined ? null : parentId;
-        if (parent !== null && !folderById(parent)) return null;
-        const siblings = state.folders.filter((folder) => folder.parentId === parent);
-        const name = uniqueName(siblings.map((folder) => folder.name), seedText ? seedText.untitledFolder : 'New folder');
-        const folder = { id: uid('folder-'), name, parentId: parent, createdAt: Date.now() };
-        const expanded = expandAncestors(parent, Object.assign({}, state.expanded));
-        expanded[folder.id] = true;
-        commit({
+      async function createFolder(parentId) {
+        const result = await rpc.call('folder.create', {
+          parent: parentId === undefined || parentId === null ? null : parentId,
+          name: seedText ? seedText.untitledFolder : t('untitledFolder'),
+        });
+        const folder = {
+          id: result.path,
+          path: result.path,
+          name: pathName(result.path),
+          parentId: pathParent(result.path),
+        };
+        const expanded = expandPathAncestors(folder.path, Object.assign({}, state.expanded));
+        expanded[folder.path] = true;
+        setState({
           folders: state.folders.concat(folder),
           expanded,
-          activeFolderId: folder.id,
+          activeFolderId: folder.path,
           activeNoteId: null,
-          dirty: true,
         });
+        persistUi();
         return folder;
       }
 
-      function renameFolder(id, name) {
+      async function renameFolder(id, name) {
         const trimmed = String(name || '').trim();
         if (trimmed === '') return;
-        commit({
-          folders: state.folders.map((folder) =>
-            folder.id === id ? Object.assign({}, folder, { name: trimmed.slice(0, 200) }) : folder,
-          ),
-          dirty: true,
-        });
-      }
-
-      function folderDescendants(id) {
-        const ids = [id];
-        let index = 0;
-        while (index < ids.length) {
-          const current = ids[index];
-          index += 1;
-          for (const folder of state.folders) {
-            if (folder.parentId === current && ids.indexOf(folder.id) === -1) ids.push(folder.id);
-          }
+        const result = await rpc.call('folder.rename', { path: id, name: trimmed });
+        await refreshTree({ selectActive: false });
+        const folder = folderById(result.path);
+        if (folder !== null) {
+          setState({ activeFolderId: folder.id });
         }
-        return ids;
+        persistUi();
+        return folder;
       }
 
-      function deleteFolder(id) {
-        const folder = folderById(id);
-        if (!folder) return;
-        const ids = folderDescendants(id);
-        const removed = new Set(ids);
-        const remainingNotes = state.notes.filter((note) => !removed.has(note.folderId));
-        const activeNoteId = remainingNotes.some((note) => note.id === state.activeNoteId) ? state.activeNoteId : null;
-        const activeFolderId =
-          state.activeFolderId !== null && removed.has(state.activeFolderId) ? folder.parentId : state.activeFolderId;
-        const expanded = Object.assign({}, state.expanded);
-        for (const removedId of ids) delete expanded[removedId];
-        commit({
-          folders: state.folders.filter((candidate) => !removed.has(candidate.id)),
-          notes: remainingNotes,
-          activeNoteId,
-          activeFolderId,
-          expanded,
-          dirty: true,
+      async function deleteFolder(id) {
+        await rpc.call('folder.delete', { path: id, recursive: true });
+        if (state.activeFolderId === id || (state.activeNoteId !== null && state.activeNoteId.startsWith(id + '/'))) {
+          setState({ activeNoteId: null, activeFolderId: pathParent(id) });
+        }
+        await refreshTree({ selectActive: false });
+        persistUi();
+      }
+
+      async function createNote(folderId, title) {
+        const folder = folderId === undefined ? state.activeFolderId : folderId;
+        const result = await rpc.call('note.create', {
+          folder: folder === null ? null : folder,
+          title: title || (seedText ? seedText.untitledNote : t('untitledNote')),
         });
-      }
-
-      function createNote(folderId, title) {
-        const parent = folderId === null || folderId === undefined ? null : folderId;
-        if (parent !== null && !folderById(parent)) return null;
-        const siblings = state.notes.filter((note) => note.folderId === parent);
-        const base = seedText ? seedText.untitledNote : 'Untitled note';
-        const name = uniqueName(siblings.map((note) => note.title), title || base);
-        const now = Date.now();
-        const note = { id: uid('note-'), title: name.slice(0, 200), folderId: parent, content: '', createdAt: now, updatedAt: now };
-        const expanded = expandAncestors(parent, Object.assign({}, state.expanded));
-        commit({
+        const note = {
+          id: result.path,
+          path: result.path,
+          title: pathName(result.path).replace(/\.md$/i, ''),
+          folderId: pathParent(result.path),
+          updatedAt: result.updatedAt,
+          bytes: 0,
+          content: '',
+          version: result.version,
+        };
+        const expanded = expandPathAncestors(note.path, Object.assign({}, state.expanded));
+        setState({
           notes: [note].concat(state.notes),
           expanded,
           activeNoteId: note.id,
-          activeFolderId: parent,
-          dirty: true,
+          activeFolderId: note.folderId,
         });
+        persistUi();
         return note;
       }
 
-      function renameNote(id, title) {
+      async function renameNote(id, title) {
         const trimmed = String(title || '').trim();
         if (trimmed === '') return;
-        commit({
-          notes: state.notes.map((note) =>
-            note.id === id ? Object.assign({}, note, { title: trimmed.slice(0, 200) }) : note,
-          ),
-          dirty: true,
+        const result = await rpc.call('note.rename', { path: id, title: trimmed });
+        if (result.path === id) {
+          setState({
+            notes: state.notes.map((note) =>
+              note.id === id ? Object.assign({}, note, { title: trimmed.slice(0, 120) }) : note,
+            ),
+          });
+          return;
+        }
+        const note = noteById(id);
+        if (note === null) return;
+        const next = Object.assign({}, note, {
+          id: result.path,
+          path: result.path,
+          title: pathName(result.path).replace(/\.md$/i, ''),
+          folderId: pathParent(result.path),
         });
+        setState({
+          notes: state.notes.map((candidate) => (candidate.id === id ? next : candidate)),
+          activeNoteId: state.activeNoteId === id ? next.id : state.activeNoteId,
+        });
+        persistUi();
       }
 
       function updateNoteContent(id, content) {
-        const now = Date.now();
-        commit({
-          notes: state.notes.map((note) =>
-            note.id === id ? Object.assign({}, note, { content, updatedAt: now }) : note,
+        const note = noteById(id);
+        if (note === null) return;
+        setState({
+          notes: state.notes.map((candidate) =>
+            candidate.id === id ? Object.assign({}, candidate, { content, updatedAt: Date.now() }) : candidate,
           ),
           dirty: true,
+          saveError: null,
         });
+        scheduleSave(id);
       }
 
       function selectNextNote(afterId, folderId) {
         const pool = state.notes
           .filter((note) => note.folderId === folderId && note.id !== afterId)
           .sort((a, b) => b.updatedAt - a.updatedAt);
-        const fallback = state.notes.filter((note) => note.id !== afterId).sort((a, b) => b.updatedAt - a.updatedAt);
+        const fallback = state.notes
+          .filter((note) => note.id !== afterId)
+          .sort((a, b) => b.updatedAt - a.updatedAt);
         return pool.length ? pool[0] : fallback.length ? fallback[0] : null;
       }
 
-      function deleteNote(id) {
+      async function deleteNote(id) {
         const note = noteById(id);
-        if (!note) return;
+        if (note === null) return;
+        await rpc.call('note.delete', { path: id });
         const next = selectNextNote(id, note.folderId);
-        commit({
+        setState({
           notes: state.notes.filter((candidate) => candidate.id !== id),
-          activeNoteId: next ? next.id : null,
-          activeFolderId: next ? next.folderId : note.folderId,
-          dirty: true,
+          activeNoteId: next !== null ? next.id : null,
+          activeFolderId: next !== null ? next.folderId : note.folderId,
         });
+        persistUi();
+        if (next !== null && next.content === undefined) await loadNote(next.id);
       }
 
-      function moveNote(id, folderId) {
+      async function moveNote(id, folderId) {
         const note = noteById(id);
-        if (!note || note.folderId === folderId) return false;
-        if (folderId !== null && !folderById(folderId)) return false;
-        const expanded = expandAncestors(folderId, Object.assign({}, state.expanded));
-        commit({
-          notes: state.notes.map((candidate) =>
-            candidate.id === id ? Object.assign({}, candidate, { folderId, updatedAt: Date.now() }) : candidate,
-          ),
-          expanded,
-          activeFolderId: folderId,
-          dirty: true,
+        if (note === null) return false;
+        const target = folderId === null ? null : folderId;
+        if (note.folderId === target) return false;
+        const result = await rpc.call('note.move', { path: id, folder: target });
+        const expanded = expandPathAncestors(result.path, Object.assign({}, state.expanded));
+        const next = Object.assign({}, note, {
+          id: result.path,
+          path: result.path,
+          folderId: pathParent(result.path),
+          title: pathName(result.path).replace(/\.md$/i, ''),
         });
+        setState({
+          notes: state.notes.map((candidate) => (candidate.id === id ? next : candidate)),
+          activeNoteId: state.activeNoteId === id ? next.id : state.activeNoteId,
+          activeFolderId: next.folderId,
+          expanded,
+        });
+        persistUi();
         return true;
       }
 
@@ -770,7 +1202,8 @@ function createPlugin() {
       function setTreeCollapsed(collapsed) {
         const next = collapsed === true;
         if (next === state.treeCollapsed) return;
-        commit({ treeCollapsed: next });
+        setState({ treeCollapsed: next });
+        persistUi();
       }
 
       function setTreeWidth(width) {
@@ -778,92 +1211,140 @@ function createPlugin() {
         if (!Number.isFinite(numeric)) return;
         const next = Math.min(480, Math.max(200, Math.round(numeric)));
         if (next === state.treeWidth) return;
-        commit({ treeWidth: next });
+        setState({ treeWidth: next });
+        persistUi();
       }
 
-      function ensureSeed(seed) {
-        if (raw !== null || state.notes.length > 0 || state.seeded) return;
-        const now = Date.now();
-        const note = {
-          id: uid('note-'),
-          title: seed.noteTitle,
-          folderId: null,
-          content: seed.content,
-          createdAt: now,
-          updatedAt: now,
-        };
-        state = Object.assign({}, state, {
-          notes: [note],
-          activeNoteId: note.id,
-          activeFolderId: null,
-          seeded: true,
-          dirty: false,
-        });
-        emit();
-        persist();
+      async function migrateLegacy(raw) {
+        if (safeStorageGet(MIGRATED_KEY) !== null) return false;
+        const data = normalizeData(raw);
+        if (data.folders.length === 0 && data.notes.length === 0) {
+          safeStorageSet(MIGRATED_KEY, JSON.stringify({ at: Date.now(), count: 0 }));
+          return false;
+        }
+        const pathByFolder = new Map([[null, '']]);
+        const pending = data.folders.filter((folder) => folder.parentId === null);
+        const remaining = new Map(data.folders.map((folder) => [folder.id, folder]));
+        while (pending.length > 0) {
+          const folder = pending.shift();
+          remaining.delete(folder.id);
+          const parentPath = pathByFolder.get(folder.parentId) ?? '';
+          const result = await rpc.call('folder.create', {
+            parent: parentPath === '' ? null : parentPath,
+            name: folder.name,
+          });
+          pathByFolder.set(folder.id, result.path);
+          for (const candidate of data.folders) {
+            if (candidate.parentId === folder.id && remaining.has(candidate.id)) pending.push(candidate);
+          }
+        }
+        for (const note of data.notes) {
+          const folderPath = note.folderId === null ? '' : pathByFolder.get(note.folderId) ?? '';
+          const created = await rpc.call('note.create', {
+            folder: folderPath === '' ? null : folderPath,
+            title: note.title || t('untitledNote'),
+          });
+          if (note.content !== '') {
+            await rpc.call('note.write', { path: created.path, content: note.content, baseVersion: created.version });
+          }
+        }
+        safeStorageSet(MIGRATED_KEY, JSON.stringify({ at: Date.now(), count: data.notes.length }));
+        return true;
       }
 
-      function onStorage(event) {
-        if (event.key !== STORAGE_KEY || !event.newValue) return;
-        let parsed = null;
+      async function ensureSeed(seed) {
+        if (seed === null || state.notes.length > 0) return;
+        const created = await rpc.call('note.create', { folder: null, title: seed.noteTitle });
+        await rpc.call('note.write', { path: created.path, content: seed.content, baseVersion: created.version });
+        await refreshTree();
+        const note = state.notes.find((candidate) => candidate.path === created.path);
+        if (note !== null) {
+          setState({ activeNoteId: note.id, activeFolderId: null });
+          await loadNote(note.id);
+        }
+        persistUi();
+      }
+
+      async function init(seed) {
+        if (initialized) return;
+        initialized = true;
+        loadUi();
         try {
-          parsed = JSON.parse(event.newValue);
+          setState({ loading: true, storageError: null });
+          const legacy = readLegacyData();
+          if (legacy !== null) await migrateLegacy(legacy);
+          await refreshTree({ selectActive: true });
+          if (legacy === null) await ensureSeed(seed);
+          setState({ loading: false });
+          startPolling();
+          if (state.activeNoteId !== null) {
+            const active = noteById(state.activeNoteId);
+            if (active !== null && active.content === undefined) await loadNote(state.activeNoteId);
+          }
         } catch (error) {
-          return;
+          setState({ loading: false, storageError: errorMessage(error) });
         }
-        const next = normalizeData(parsed);
-        const activeNoteId = next.notes.some((note) => note.id === state.activeNoteId) ? state.activeNoteId : next.activeNoteId;
-        state = Object.assign({}, state, next, {
-          activeNoteId,
-          query: state.query,
-          dirty: false,
-          saveError: null,
-        });
-        emit();
       }
 
-      function flush() {
-        if (saveTimer !== null) {
-          clearTimeout(saveTimer);
-          saveTimer = null;
-        }
-        persist();
-        return state.saveError === null;
+      async function retryInit() {
+        initialized = false;
+        await init(seedText ? { noteTitle: seedText.welcomeTitle, content: seedText.welcomeContent } : null);
+      }
+
+      function startPolling() {
+        if (pollTimer !== null) return;
+        const tick = async () => {
+          if (disposed || pollBusy) return;
+          if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+          pollBusy = true;
+          try {
+            const before = state.notes
+              .map((note) => `${note.path}:${note.updatedAt}:${note.bytes}`)
+              .sort()
+              .join('|');
+            await refreshTree({ selectActive: true });
+            const after = state.notes
+              .map((note) => `${note.path}:${note.updatedAt}:${note.bytes}`)
+              .sort()
+              .join('|');
+            if (before !== after && state.activeNoteId !== null && !state.dirty) {
+              await loadNote(state.activeNoteId);
+            }
+          } catch (error) {
+            if (error?.code === 'notebook/storage-unavailable') {
+              setState({ storageError: errorMessage(error) });
+            }
+          } finally {
+            pollBusy = false;
+          }
+        };
+        pollTimer = setInterval(() => {
+          void tick();
+        }, 2000);
       }
 
       function dispose() {
         if (disposed) return;
-        if (saveTimer !== null) {
-          clearTimeout(saveTimer);
-          saveTimer = null;
-        }
-        persist();
+        const pendingNoteId = state.activeNoteId;
+        if (saveTimer !== null) clearTimeout(saveTimer);
+        if (uiTimer !== null) clearTimeout(uiTimer);
+        if (pollTimer !== null) clearInterval(pollTimer);
+        persistUi();
+        if (pendingNoteId !== null) void saveNote(pendingNoteId);
         disposed = true;
-        try {
-          window.removeEventListener('storage', onStorage);
-        } catch (error) {
-          /* no window during teardown */
-        }
-      }
-
-      try {
-        window.addEventListener('storage', onStorage);
-      } catch (error) {
-        /* storage events are optional */
       }
 
       return {
         getSnapshot: () => state,
         subscribe: (listener) => {
           listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
+          return () => listeners.delete(listener);
         },
         setSeedText: (text) => {
           seedText = text;
         },
-        ensureSeed,
+        init,
+        retryInit,
         selectNote,
         selectFolder,
         toggleFolder,
@@ -879,6 +1360,31 @@ function createPlugin() {
         setTreeCollapsed,
         setTreeWidth,
         flush,
+        reloadActiveNote: () => (state.activeNoteId === null ? Promise.resolve() : loadNote(state.activeNoteId)),
+        readSettings: () => rpc.call('settings.read', {}),
+        writeSettings: (payload) => rpc.call('settings.write', payload),
+        validateDir: (dir) => rpc.call('dir.validate', { dir }),
+        pickDirectory: async () => {
+          try {
+            const workspace = ctx.get('uiWorkspace');
+            if (workspace && typeof workspace.pickDirectory === 'function') {
+              const picked = await workspace.pickDirectory();
+              if (typeof picked === 'string' && picked !== '') return picked;
+            }
+          } catch (error) {
+            /* fall through to the desktop bridge */
+          }
+          try {
+            const bridge = typeof window === 'undefined' ? null : window.__DSH_DIRECTORY_PICKER__;
+            if (bridge && typeof bridge.pick === 'function') {
+              const picked = await bridge.pick();
+              if (typeof picked === 'string' && picked !== '') return picked;
+            }
+          } catch (error) {
+            /* no picker in this environment */
+          }
+          return null;
+        },
         dispose,
       };
     }
@@ -938,6 +1444,10 @@ function createPlugin() {
       hr: ['M4.6 12h14.8'],
       underline: ['M7 5v5a5 5 0 0 0 10 0V5', 'M5.5 19.5h13'],
       fullscreen: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
+      settings: [
+        'M12 8.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2z',
+        'M19.4 13.5a7.8 7.8 0 0 0 0-3l1.7-1.3-1.9-3.3-2 .8a7.8 7.8 0 0 0-2.6-1.5L14.3 3h-3.9l-.3 2.2a7.8 7.8 0 0 0-2.6 1.5l-2-.8-1.9 3.3 1.7 1.3a7.8 7.8 0 0 0 0 3l-1.7 1.3 1.9 3.3 2-.8a7.8 7.8 0 0 0 2.6 1.5l.3 2.2h3.9l.3-2.2a7.8 7.8 0 0 0 2.6-1.5l2 .8 1.9-3.3z',
+      ],
       fullscreenExit: ['M9 4v5H4', 'M15 4v5h5', 'M9 20v-5H4', 'M15 20v-5h5'],
       panelLeftClose: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M15.4 9.6l-2.5 2.4 2.5 2.4'],
       panelLeftOpen: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M13.2 9.6l2.5 2.4-2.5 2.4'],
@@ -1250,7 +1760,7 @@ function createPlugin() {
       return state.notes
         .filter(
           (note) =>
-            note.title.toLowerCase().indexOf(needle) !== -1 || note.content.toLowerCase().indexOf(needle) !== -1,
+            note.title.toLowerCase().indexOf(needle) !== -1 || (note.content || '').toLowerCase().indexOf(needle) !== -1,
         )
         .sort((a, b) => b.updatedAt - a.updatedAt);
     }
@@ -1261,6 +1771,7 @@ function createPlugin() {
         t,
         renamingId,
         onCollapse,
+        onSettings,
         onSelectNote,
         onSelectFolder,
         onToggleFolder,
@@ -1626,6 +2137,12 @@ function createPlugin() {
                 icon: 'folder',
                 size: 16,
                 onClick: () => onNewFolder(state.activeFolderId),
+              }),
+              h(IconButton, {
+                label: t('settingsOpen'),
+                icon: 'settings',
+                size: 16,
+                onClick: onSettings,
               }),
             ),
           ),
@@ -2040,10 +2557,7 @@ function createPlugin() {
             placeholder: t('titlePlaceholder'),
             'aria-label': t('titlePlaceholder'),
             spellCheck: false,
-            onChange: (event) => {
-              setTitleDraft(event.target.value);
-              if (event.target.value.trim() !== '') store.renameNote(note.id, event.target.value);
-            },
+            onChange: (event) => setTitleDraft(event.target.value),
             onBlur: commitTitle,
             onKeyDown: (event) => {
               if (event.key === 'Enter') {
@@ -2299,9 +2813,518 @@ function createPlugin() {
       );
     }
 
+    function NotebookLoading({ t }) {
+      return h(
+        'div',
+        { className: 'dsh-nb-state', role: 'status', 'aria-live': 'polite' },
+        h('div', { className: 'dsh-nb-spinner', 'aria-hidden': 'true' }),
+        h('p', { className: 'dsh-nb-stateText' }, t('loadingNotebook')),
+      );
+    }
+
+    function NotebookUnavailable({ t, message, onRetry, onSettings }) {
+      return h(
+        'div',
+        { className: 'dsh-nb-state', role: 'alert' },
+        h('h2', { className: 'dsh-nb-stateTitle' }, t('storageUnavailable')),
+        h('p', { className: 'dsh-nb-stateText' }, t('storageUnavailableHint')),
+        message === null ? null : h('p', { className: 'dsh-nb-stateText' }, message),
+        h(
+          'div',
+          { className: 'dsh-nb-stateActions' },
+          h(TextButton, { variant: 'primary', label: t('retry'), onClick: onRetry }),
+          h(TextButton, { label: t('settingsOpen'), onClick: onSettings }),
+        ),
+      );
+    }
+
+    function NotebookNoteLoading({ t, error, onRetry }) {
+      return h(
+        'div',
+        { className: 'dsh-nb-state', role: error === null ? 'status' : 'alert' },
+        h('div', { className: 'dsh-nb-spinner', 'aria-hidden': 'true' }),
+        h('p', { className: 'dsh-nb-stateText' }, error === null ? t('loadingNote') : t('loadFailed')),
+        error === null ? null : h('p', { className: 'dsh-nb-stateText' }, error),
+        h(TextButton, { label: t('retry'), onClick: onRetry }),
+      );
+    }
+
     /* ------------------------------------------------------------------ */
     /* Page                                                                */
     /* ------------------------------------------------------------------ */
+
+    const SETTINGS_TABS = [
+      { id: 'local', label: 'settingsTabLocal' },
+      { id: 'google', label: 'settingsTabGoogle' },
+      { id: 'github', label: 'settingsTabGithub' },
+      { id: 'webdav', label: 'settingsTabWebdav' },
+      { id: 's3', label: 'settingsTabS3' },
+      { id: 'help', label: 'settingsTabHelp' },
+    ];
+
+    const SETTINGS_HELP_SECTIONS = [
+      { id: 'local', label: 'settingsTabLocal', text: 'settingsHelpLocal' },
+      { id: 'google', label: 'settingsTabGoogle', text: 'settingsHelpGoogle' },
+      { id: 'github', label: 'settingsTabGithub', text: 'settingsHelpGithub' },
+      { id: 'webdav', label: 'settingsTabWebdav', text: 'settingsHelpWebdav' },
+      { id: 's3', label: 'settingsTabS3', text: 'settingsHelpS3' },
+    ];
+
+    function SettingsDialog({ t, store, onClose, onApplied }) {
+      const [tab, setTab] = React.useState('local');
+      const [settings, setSettings] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [loadError, setLoadError] = React.useState(null);
+      const [dir, setDir] = React.useState('');
+      const [useSubfolder, setUseSubfolder] = React.useState(false);
+      const [savedDir, setSavedDir] = React.useState('');
+      const [validation, setValidation] = React.useState(null);
+      const [validationBusy, setValidationBusy] = React.useState(false);
+      const [helpField, setHelpField] = React.useState(null);
+      const [helpAnchor, setHelpAnchor] = React.useState(null);
+      const [saving, setSaving] = React.useState(false);
+      const [saveError, setSaveError] = React.useState(null);
+      const [discardOpen, setDiscardOpen] = React.useState(false);
+      const dialogRef = React.useRef(null);
+      const pathRef = React.useRef(null);
+      const previousFocus = React.useRef(null);
+
+      const baseDir = dir.trim().replace(/[\\/]+$/, '');
+      const effectiveDir =
+        useSubfolder && baseDir !== '' && !/[\\/]dsh-notebook$/.test(baseDir)
+          ? baseDir + '/dsh-notebook'
+          : baseDir;
+      const dirty = settings !== null && effectiveDir !== savedDir;
+
+      const runValidate = async (value) => {
+        const candidate = value === undefined ? effectiveDir : value;
+        if (candidate.trim() === '') {
+          setValidation({ ok: false, reason: t('settingsValidationError') });
+          return;
+        }
+        setValidationBusy(true);
+        try {
+          const result = await store.validateDir(candidate);
+          setValidation(result);
+        } catch (error) {
+          setValidation({ ok: false, reason: errorMessage(error) });
+        } finally {
+          setValidationBusy(false);
+        }
+      };
+
+      React.useEffect(() => {
+        previousFocus.current = document.activeElement;
+        let alive = true;
+        store
+          .readSettings()
+          .then((data) => {
+            if (!alive) return;
+            const initial = typeof data.local?.dir === 'string' ? data.local.dir : '';
+            setSettings(data);
+            setDir(initial);
+            setSavedDir(initial);
+            setLoading(false);
+            void runValidate(initial);
+            setTimeout(() => {
+              const node = pathRef.current;
+              if (node !== null) {
+                node.focus();
+                node.select();
+              }
+            }, 0);
+          })
+          .catch((error) => {
+            if (!alive) return;
+            setLoadError(errorMessage(error));
+            setLoading(false);
+          });
+        return () => {
+          alive = false;
+          const previous = previousFocus.current;
+          if (previous !== null && typeof previous.focus === 'function' && document.contains(previous)) previous.focus();
+        };
+        // The dialog is mounted once per open.
+      }, []);
+
+      React.useEffect(() => {
+        if (tab !== 'help' || helpAnchor === null) return;
+        const node = document.getElementById('dsh-nb-help-' + helpAnchor);
+        if (node !== null && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' });
+      }, [tab, helpAnchor]);
+
+      React.useEffect(() => {
+        if (helpField === null) return;
+        const close = (event) => {
+          if (event.target instanceof Element && event.target.closest('.dsh-nb-helpWrap') !== null) return;
+          setHelpField(null);
+        };
+        document.addEventListener('pointerdown', close);
+        return () => document.removeEventListener('pointerdown', close);
+      }, [helpField]);
+
+      const requestClose = () => {
+        if (dirty) setDiscardOpen(true);
+        else onClose();
+      };
+
+      const save = async () => {
+        if (saving) return;
+        if (effectiveDir.trim() === '') {
+          setSaveError(t('settingsValidationError'));
+          return;
+        }
+        setSaving(true);
+        setSaveError(null);
+        try {
+          const result = await store.validateDir(effectiveDir);
+          if (!result.ok) {
+            setValidation(result);
+            setSaveError(result.reason || t('settingsValidationError'));
+            setSaving(false);
+            return;
+          }
+          const next = await store.writeSettings({
+            local: { dir: effectiveDir },
+            sync: settings.sync,
+          });
+          setSavedDir(next.local.dir);
+          setSettings(next);
+          if (onApplied) onApplied();
+          onClose();
+        } catch (error) {
+          setSaveError(errorMessage(error));
+          setSaving(false);
+        }
+      };
+
+      const browse = async () => {
+        try {
+          const picked = await store.pickDirectory();
+          if (picked === null) {
+            setSaveError(t('settingsPickerUnavailable'));
+            return;
+          }
+          const base = picked.replace(/[\\/]+$/, '');
+          const next = useSubfolder && !/[\\/]dsh-notebook$/.test(base) ? base + '/dsh-notebook' : base;
+          setDir(next);
+          setSaveError(null);
+          void runValidate(next);
+        } catch (error) {
+          setSaveError(t('settingsPickerUnavailable'));
+        }
+      };
+
+      const handleKeyDown = (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (helpField !== null) setHelpField(null);
+          else requestClose();
+          return;
+        }
+        if (event.key !== 'Tab' || dialogRef.current === null) return;
+        const nodes = Array.from(
+          dialogRef.current.querySelectorAll(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]',
+          ),
+        ).filter((node) => node.offsetParent !== null);
+        if (nodes.length === 0) return;
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+
+      const helpButton = (id, title, text, anchor) =>
+        h(
+          'span',
+          { className: 'dsh-nb-helpWrap', key: 'help-' + id },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dsh-nb-helpBtn',
+              'aria-label': title,
+              'aria-expanded': helpField?.id === id,
+              onClick: () => setHelpField(helpField?.id === id ? null : { id, title, text, anchor }),
+            },
+            '?',
+          ),
+          helpField?.id === id
+            ? h(
+                'div',
+                { className: 'dsh-nb-helpPop', role: 'tooltip' },
+                h('strong', null, title),
+                h('p', null, text),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dsh-nb-helpLink',
+                    onClick: () => {
+                      setTab('help');
+                      setHelpAnchor(anchor);
+                      setHelpField(null);
+                    },
+                  },
+                  t('settingsViewFull'),
+                ),
+              )
+            : null,
+        );
+
+      const fieldLabel = (label, help) =>
+        h('div', { className: 'dsh-nb-fieldLabel' }, h('span', null, label), help || null);
+
+      const validationText =
+        validation === null
+          ? ''
+          : validation.ok
+            ? validation.exists
+              ? t('settingsValidationOk')
+              : t('settingsValidationMissing')
+            : validation.reason || t('settingsValidationError');
+
+      const localPanel = h(
+        'div',
+        { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+        h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTabLocal')),
+        h('p', { className: 'dsh-nb-settingsText' }, t('settingsCurrentRoot', { dir: settings.local.dir })),
+        h(
+          'div',
+          { className: 'dsh-nb-field' },
+          fieldLabel(
+            t('settingsPathLabel'),
+            helpButton('dir', t('helpDirTitle'), t('helpDirText'), 'local'),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-fieldRow' },
+            h('input', {
+              ref: pathRef,
+              type: 'text',
+              className: 'dsh-nb-settingsInput',
+              value: dir,
+              spellCheck: false,
+              onChange: (event) => {
+                setDir(event.target.value);
+                setSaveError(null);
+              },
+              onBlur: () => void runValidate(),
+            }),
+            h('button', { type: 'button', className: 'dsh-nb-btn', onClick: browse }, t('settingsBrowse')),
+          ),
+        ),
+        h(
+          'label',
+          { className: 'dsh-nb-check' },
+          h('input', {
+            type: 'checkbox',
+            checked: useSubfolder,
+            onChange: (event) => setUseSubfolder(event.target.checked),
+          }),
+          h('span', null, t('settingsSubfolder')),
+        ),
+        h(
+          'div',
+          { className: 'dsh-nb-settingsRow' },
+          h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => void runValidate(), disabled: validationBusy }, validationBusy ? t('settingsValidating') : t('settingsValidate')),
+          h(
+            'span',
+            { className: 'dsh-nb-validation' + (validation?.ok ? ' isOk' : validation === null ? '' : ' isBad') },
+            validationText,
+          ),
+        ),
+        h('p', { className: 'dsh-nb-settingsText' }, effectiveDir === '' ? '' : effectiveDir),
+        h('div', { className: 'dsh-nb-settingsDivider' }),
+        h(
+          'div',
+          { className: 'dsh-nb-field' },
+          fieldLabel(
+            t('settingsSearchLabel'),
+            helpButton('search', t('helpSearchTitle'), t('helpSearchText'), 'local'),
+          ),
+          h(
+            'select',
+            { className: 'dsh-nb-settingsInput', defaultValue: 'auto', disabled: true },
+            h('option', { value: 'auto' }, t('settingsSearchAuto')),
+            h('option', { value: 'ripgrep' }, t('settingsSearchRipgrep')),
+            h('option', { value: 'off' }, t('settingsSearchOff')),
+          ),
+          h('p', { className: 'dsh-nb-settingsHint' }, t('settingsSearchComingSoon')),
+        ),
+      );
+
+      const providerPanel = (provider) =>
+        h(
+          'div',
+          { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+          h('div', { className: 'dsh-nb-providerBadge' }, t('settingsProviderDisabled')),
+          h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTab' + provider.charAt(0).toUpperCase() + provider.slice(1))),
+          h('p', { className: 'dsh-nb-settingsText' }, t('settingsProviderComingSoon')),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dsh-nb-btn',
+              onClick: () => {
+                setTab('help');
+                setHelpAnchor(provider);
+              },
+            },
+            t('settingsViewFull'),
+          ),
+        );
+
+      const helpPanel = h(
+        'div',
+        { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+        h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTabHelp')),
+        h('p', { className: 'dsh-nb-settingsText' }, t('settingsHelpIntro')),
+        SETTINGS_HELP_SECTIONS.map((section) =>
+          h(
+            'section',
+            { key: section.id, id: 'dsh-nb-help-' + section.id, className: 'dsh-nb-helpSection' },
+            h('h4', { className: 'dsh-nb-helpHeading' }, t(section.label)),
+            h('p', { className: 'dsh-nb-helpBody' }, t(section.text)),
+          ),
+        ),
+      );
+
+      let panel = null;
+      if (loading) panel = h('div', { className: 'dsh-nb-settingsPanel' }, h(NotebookLoading, { t }));
+      else if (loadError !== null) {
+        panel = h(
+          'div',
+          { className: 'dsh-nb-settingsPanel' },
+          h('p', { className: 'dsh-nb-settingsError' }, t('settingsLoadFailed') + ' ' + loadError),
+        );
+      } else if (tab === 'local') panel = localPanel;
+      else if (tab === 'help') panel = helpPanel;
+      else panel = providerPanel(tab);
+
+      const status = saving
+        ? t('settingsSaving')
+        : saveError !== null
+          ? saveError
+          : dirty
+            ? t('settingsDirty')
+            : t('settingsSaved');
+
+      return createPortal(
+        h(
+          'div',
+          {
+            className: 'dsh-nb-settingsOverlay',
+            onMouseDown: (event) => {
+              if (event.target === event.currentTarget) requestClose();
+            },
+          },
+          h(
+            'div',
+            {
+              className: 'dsh-nb-settingsDialog',
+              ref: dialogRef,
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-labelledby': 'dsh-nb-settings-title',
+              onKeyDown: handleKeyDown,
+            },
+            h(
+              'header',
+              { className: 'dsh-nb-settingsHeader' },
+              h(
+                'div',
+                null,
+                h('h2', { id: 'dsh-nb-settings-title', className: 'dsh-nb-settingsTitle' }, t('settingsTitle')),
+                h('p', { className: 'dsh-nb-settingsSubtitle' }, t('settingsSubtitle')),
+              ),
+              h(IconButton, { label: t('cancel'), icon: 'close', size: 16, onClick: requestClose }),
+            ),
+            h(
+              'div',
+              { className: 'dsh-nb-settingsTabs', role: 'tablist', 'aria-label': t('settingsTitle') },
+              SETTINGS_TABS.map((entry) =>
+                h(
+                  'button',
+                  {
+                    key: entry.id,
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': tab === entry.id,
+                    className: 'dsh-nb-settingsTab' + (tab === entry.id ? ' isActive' : ''),
+                    onClick: () => {
+                      setTab(entry.id);
+                      setHelpField(null);
+                      setHelpAnchor(null);
+                    },
+                  },
+                  entry.label === 'settingsTabHelp' ? null : h('span', { className: 'dsh-nb-settingsDot' }),
+                  h('span', null, t(entry.label)),
+                ),
+              ),
+            ),
+            h('div', { className: 'dsh-nb-settingsBody' }, panel),
+            h(
+              'footer',
+              { className: 'dsh-nb-settingsFooter' },
+              h('span', { className: 'dsh-nb-settingsStatus', role: 'status', 'aria-live': 'polite' }, status),
+              h(
+                'div',
+                { className: 'dsh-nb-settingsFooterActions' },
+                h('button', { type: 'button', className: 'dsh-nb-btn', onClick: requestClose, disabled: saving }, t('cancel')),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dsh-nb-btn dsh-nb-btn-primary',
+                    onClick: save,
+                    disabled: saving || loading || !dirty,
+                  },
+                  t('settingsSave'),
+                ),
+              ),
+            ),
+            discardOpen
+              ? h(
+                  'div',
+                  { className: 'dsh-nb-settingsDiscard' },
+                  h(
+                    'div',
+                    { className: 'dsh-nb-settingsDiscardPanel', role: 'alertdialog', 'aria-modal': 'true' },
+                    h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsDiscardTitle')),
+                    h('p', { className: 'dsh-nb-settingsText' }, t('settingsDiscardBody')),
+                    h(
+                      'div',
+                      { className: 'dsh-nb-settingsFooterActions' },
+                      h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => setDiscardOpen(false) }, t('cancel')),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dsh-nb-btn dsh-nb-btn-primary',
+                          onClick: () => {
+                            setDiscardOpen(false);
+                            onClose();
+                          },
+                        },
+                        t('settingsDiscardConfirm'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          ),
+        ),
+        document.body,
+      );
+    }
 
     function NotebookPage(props) {
       const { t, notebook: store } = props;
@@ -2311,6 +3334,7 @@ function createPlugin() {
       const [focusNoteId, setFocusNoteId] = React.useState(null);
       const [notice, setNotice] = React.useState(null);
       const [dragWidth, setDragWidth] = React.useState(null);
+      const [settingsOpen, setSettingsOpen] = React.useState(false);
       const noticeTimerRef = React.useRef(null);
       const resizeCleanupRef = React.useRef(null);
 
@@ -2348,8 +3372,8 @@ function createPlugin() {
         window.addEventListener('pointercancel', finish);
       };
 
-      const saveNow = () => {
-        const saved = store.flush();
+      const saveNow = async () => {
+        const saved = await store.flush();
         showNotice(saved ? t('savedNotice') : t('saveFailed'));
       };
 
@@ -2363,18 +3387,66 @@ function createPlugin() {
       const activeFolder =
         state.activeFolderId === null ? null : state.folders.find((folder) => folder.id === state.activeFolderId) || null;
 
-      const handleNewNote = (folderId) => {
-        const note = store.createNote(folderId === undefined ? state.activeFolderId : folderId);
-        if (note !== null) setFocusNoteId(note.id);
+      if (state.loading) {
+        return h(
+          'section',
+          { className: 'dsh-nb-page', 'aria-label': t('title') },
+          h('style', null, CSS),
+          h(NotebookLoading, { t }),
+        );
+      }
+      if (state.storageError !== null) {
+        return h(
+          'section',
+          { className: 'dsh-nb-page', 'aria-label': t('title') },
+          h('style', null, CSS),
+          h(NotebookUnavailable, {
+            t,
+            message: state.storageError,
+            onRetry: () => void store.retryInit(),
+            onSettings: () => setSettingsOpen(true),
+          }),
+          settingsOpen
+            ? h(SettingsDialog, {
+                t,
+                store,
+                onClose: () => setSettingsOpen(false),
+                onApplied: () => void store.retryInit(),
+              })
+            : null,
+        );
+      }
+
+      const selectNoteSafely = (noteId) => {
+        void store.selectNote(noteId).catch(() => showNotice(t('loadFailed')));
       };
 
-      const handleNewFolder = (parentId) => {
-        const folder = store.createFolder(parentId === undefined ? state.activeFolderId : parentId);
-        if (folder !== null) setRenamingFolderId(folder.id);
+      const handleNewNote = async (folderId) => {
+        try {
+          const note = await store.createNote(folderId === undefined ? state.activeFolderId : folderId);
+          if (note !== null) setFocusNoteId(note.id);
+        } catch (error) {
+          showNotice(t('saveFailed'));
+        }
       };
 
-      const handleEndRename = (folderId, value) => {
-        if (value !== null) store.renameFolder(folderId, value);
+      const handleNewFolder = async (parentId) => {
+        try {
+          const folder = await store.createFolder(parentId === undefined ? state.activeFolderId : parentId);
+          if (folder !== null) setRenamingFolderId(folder.id);
+        } catch (error) {
+          showNotice(t('saveFailed'));
+        }
+      };
+
+      const handleEndRename = async (folderId, value) => {
+        if (value !== null) {
+          try {
+            await store.renameFolder(folderId, value);
+          } catch (error) {
+            showNotice(t('saveFailed'));
+          }
+        }
         setRenamingFolderId(null);
       };
 
@@ -2398,16 +3470,25 @@ function createPlugin() {
         setConfirm({ kind: 'folder', id: folder.id, name: folder.name, count });
       };
 
-      const confirmDelete = () => {
+      const confirmDelete = async () => {
         if (confirm === null) return;
-        if (confirm.kind === 'note') store.deleteNote(confirm.id);
-        else store.deleteFolder(confirm.id);
+        const target = confirm;
         setConfirm(null);
-        showNotice(t('deletedNotice'));
+        try {
+          if (target.kind === 'note') await store.deleteNote(target.id);
+          else await store.deleteFolder(target.id);
+          showNotice(t('deletedNotice'));
+        } catch (error) {
+          showNotice(t('saveFailed'));
+        }
       };
 
-      const handleMoveNote = (noteId, folderId) => {
-        if (store.moveNote(noteId, folderId)) showNotice(t('movedNotice'));
+      const handleMoveNote = async (noteId, folderId) => {
+        try {
+          if (await store.moveNote(noteId, folderId)) showNotice(t('movedNotice'));
+        } catch (error) {
+          showNotice(t('saveFailed'));
+        }
       };
 
       return h(
@@ -2445,7 +3526,8 @@ function createPlugin() {
                 t,
                 renamingId: renamingFolderId,
                 onCollapse: () => store.setTreeCollapsed(true),
-                onSelectNote: store.selectNote,
+                onSettings: () => setSettingsOpen(true),
+                onSelectNote: selectNoteSafely,
                 onSelectFolder: store.selectFolder,
                 onToggleFolder: store.toggleFolder,
                 onNewNote: handleNewNote,
@@ -2476,9 +3558,15 @@ function createPlugin() {
                 folder: activeFolder,
                 onNewNote: handleNewNote,
                 onNewFolder: handleNewFolder,
-                onSelectNote: store.selectNote,
+                onSelectNote: selectNoteSafely,
               })
-            : h(NoteEditor, {
+            : activeNote.content === undefined
+              ? h(NotebookNoteLoading, {
+                  t,
+                  error: state.noteError,
+                  onRetry: () => void store.reloadActiveNote(),
+                })
+              : h(NoteEditor, {
                 key: activeNote.id,
                 note: activeNote,
                 store,
@@ -2494,6 +3582,14 @@ function createPlugin() {
         notice === null
           ? null
           : h('div', { className: 'dsh-nb-toast', role: 'status', 'aria-live': 'polite' }, notice),
+        settingsOpen
+          ? h(SettingsDialog, {
+              t,
+              store,
+              onClose: () => setSettingsOpen(false),
+              onApplied: () => void store.retryInit(),
+            })
+          : null,
         confirm === null
           ? null
           : h(ConfirmDialog, {
@@ -2611,6 +3707,64 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-fieldInput:focus{border-color:var(--dsw-alias-brand-primary);}
 .dsh-nb-editor:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;background:var(--dsw-alias-bg-base);}
 .dsh-nb-editor:fullscreen .dsh-nb-editorHead{padding-top:14px;}
+.dsh-nb-settingsOverlay{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,#000 32%,transparent);}
+.dsh-nb-settingsDialog{position:relative;display:flex;flex-direction:column;width:min(860px,92vw);height:min(640px,86vh);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px color-mix(in srgb,#000 28%,transparent);overflow:hidden;}
+.dsh-nb-settingsHeader{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px 12px;border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-settingsTitle{margin:0;font-size:16px;line-height:24px;font-weight:600;}
+.dsh-nb-settingsSubtitle{margin:3px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-settingsTabs{flex:none;display:flex;gap:2px;padding:8px 12px;border-bottom:.5px solid var(--dsw-alias-border-l1);overflow-x:auto;scrollbar-width:none;}
+.dsh-nb-settingsTabs::-webkit-scrollbar{display:none;}
+.dsh-nb-settingsTab{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap;}
+.dsh-nb-settingsTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dsh-nb-settingsTab.isActive{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:500;}
+.dsh-nb-settingsDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-secondary);opacity:.55;}
+.dsh-nb-settingsBody{flex:1;min-height:0;overflow:auto;padding:18px 20px 24px;scrollbar-gutter:stable;}
+.dsh-nb-settingsPanel{display:flex;flex-direction:column;gap:12px;}
+.dsh-nb-settingsHeading{margin:0;font-size:14px;line-height:22px;font-weight:600;}
+.dsh-nb-settingsText{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
+.dsh-nb-settingsHint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-settingsError{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;}
+.dsh-nb-settingsDivider{height:.5px;background:var(--dsw-alias-border-l1);margin:4px 0;}
+.dsh-nb-settingsRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.dsh-nb-field{display:flex;flex-direction:column;gap:6px;}
+.dsh-nb-fieldLabel{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary);}
+.dsh-nb-fieldRow{display:flex;align-items:center;gap:8px;}
+.dsh-nb-settingsInput{flex:1;min-width:0;box-sizing:border-box;height:32px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;outline:none;}
+.dsh-nb-settingsInput:focus{border-color:var(--dsw-alias-brand-primary);}
+.dsh-nb-settingsInput:disabled{opacity:.55;cursor:not-allowed;}
+.dsh-nb-check{display:inline-flex;align-items:center;gap:7px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);cursor:pointer;}
+.dsh-nb-check input{accent-color:var(--dsw-alias-brand-primary);}
+.dsh-nb-validation{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
+.dsh-nb-validation.isOk{color:var(--dsw-alias-state-success-primary);}
+.dsh-nb-validation.isBad{color:var(--dsw-alias-state-error-primary);}
+.dsh-nb-providerBadge{align-self:flex-start;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-helpWrap{position:relative;display:inline-flex;align-items:center;}
+.dsh-nb-helpBtn{width:16px;height:16px;padding:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;line-height:14px;cursor:pointer;}
+.dsh-nb-helpBtn:hover,.dsh-nb-helpBtn[aria-expanded='true']{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}
+.dsh-nb-helpPop{position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:280px;display:grid;gap:5px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 24px color-mix(in srgb,#000 18%,transparent);font-size:12px;line-height:18px;}
+.dsh-nb-helpPop p{margin:0;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-helpLink{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
+.dsh-nb-helpSection{display:grid;gap:4px;padding:10px 0;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-helpHeading{margin:0;font-size:13px;line-height:20px;font-weight:600;}
+.dsh-nb-helpBody{margin:0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);white-space:pre-line;overflow-wrap:anywhere;}
+.dsh-nb-settingsFooter{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
+.dsh-nb-settingsStatus{flex:1;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-settingsFooterActions{display:flex;align-items:center;gap:8px;flex:none;}
+.dsh-nb-settingsDiscard{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,#000 30%,transparent);}
+.dsh-nb-settingsDiscardPanel{width:min(380px,100%);padding:18px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 40px color-mix(in srgb,#000 24%,transparent);}
+.dsh-nb-stateActions{display:flex;align-items:center;gap:8px;}
+@media (max-width:760px){
+.dsh-nb-settingsOverlay{padding:8px;}
+.dsh-nb-settingsDialog{width:96vw;height:92vh;}
+.dsh-nb-settingsBody{padding:14px;}
+.dsh-nb-settingsFooter{padding:10px 14px;}
+.dsh-nb-settingsFooterActions{flex:1;justify-content:flex-end;}
+}
+.dsh-nb-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px;color:var(--dsw-alias-label-secondary);text-align:center;}
+.dsh-nb-stateTitle{margin:0;font-size:16px;line-height:24px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dsh-nb-stateText{margin:0;max-width:460px;font-size:13px;line-height:20px;overflow-wrap:anywhere;}
+.dsh-nb-spinner{width:22px;height:22px;border:2px solid var(--dsw-alias-border-l1);border-top-color:var(--dsw-alias-brand-primary);border-radius:50%;animation:dsh-nb-spin .8s linear infinite;}
+@keyframes dsh-nb-spin{to{transform:rotate(360deg)}}
 .dsh-nb-status{flex:none;display:flex;align-items:center;gap:14px;height:30px;padding:0 18px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-statusSpacer{flex:1;}
 .dsh-nb-md{font-size:14px;line-height:1.75;overflow-wrap:break-word;}
@@ -2719,13 +3873,15 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { en, zh, 'zh-TW': zhTW }), 'notebook: dictionaries');
       const t = ctx.locale.bind(NS);
-      const store = createNotebookStore();
+      const store = createNotebookStore(ctx, t);
       store.setSeedText({ untitledNote: t('untitledNote'), untitledFolder: t('untitledFolder') });
-      store.ensureSeed({
-        noteTitle: t('welcomeTitle'),
-        content: t('welcomeContent'),
-      });
-      ctx.effect(() => () => store.dispose(), 'notebook: storage');
+      ctx.effect(() => {
+        void store.init({
+          noteTitle: t('welcomeTitle'),
+          content: t('welcomeContent'),
+        });
+        return () => store.dispose();
+      }, 'notebook: storage');
       ctx.slots.inject('main', () =>
         ctx.slots.register(
           {
@@ -2752,7 +3908,7 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:12px;}
     }
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'connection'],
       apply,
     };
 }

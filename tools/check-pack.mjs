@@ -16,6 +16,11 @@ const root = path.resolve(here, '..');
 const REQUIRED = [
   'package.json',
   'index.js',
+  'host/errors.js',
+  'host/paths.js',
+  'host/storage.js',
+  'host/settings.js',
+  'host/host.js',
   'lib/client.js',
   'cordis.patch.yml',
   'icon.svg',

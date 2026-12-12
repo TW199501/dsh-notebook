@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Notebook",
-    "description": "The editor is TipTap, a WYSIWYG rich-text editor backed by ProseMirror: edit the rendered note directly, with a toolbar for headings, marks, lists, tasks, quotes, code, tables, links, images, undo/redo and fullscreen, plus a Markdown source mode. Notes are still stored as Markdown. The folder tree collapses to a rail and its divider can be dragged to resize it."
+    "description": "File-backed Markdown notebook for DeepSeek Harness: notes are .md files in folders, edited with TipTap WYSIWYG. Open Storage settings to choose the root folder, validate it, or migrate the old localStorage notebook. Cloud sync and the search index arrive in later milestones."
   }
 }

@@ -105,7 +105,7 @@ export class SearchManager {
     } catch {
       /* no index yet */
     }
-    const effective = mode === 'auto' ? (sqlite && notes > 2000 ? 'fts' : 'ripgrep') : mode;
+    const effective = mode === 'auto' ? (sqlite && notes > 2000 && builtAt !== null ? 'fts' : 'ripgrep') : mode;
     return {
       mode,
       effective,

@@ -2,20 +2,24 @@
 
 [![check](https://github.com/TW199501/dsh-notebook/actions/workflows/check.yml/badge.svg)](https://github.com/TW199501/dsh-notebook/actions/workflows/check.yml)
 
-在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，並以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕；另保留 Markdown 原始碼模式。筆記仍以 Markdown 儲存。
+在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，筆記就是磁碟上的 `.md` 檔、資料夾就是目錄。以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕；另保留 Markdown 原始碼模式。
 
-- 版本 `1.2.2`（TipTap WYSIWYG 編輯器、Markdown 貼上解析、可收合／調整寬度的目錄、工具列 tooltip）。
+- 版本 `1.3.0`（里程碑 A–D：檔案化儲存、儲存設定、GitHub／Google Drive／WebDAV／S3 同步、ripgrep／SQLite FTS 搜尋；**尚未發版**）。
 - 以 DeepSeek Harness `0.2.2-rc.5` 的 Web 用戶端模組表建置（頁面提供 React 18.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
-- 筆記與資料夾存在本機應用程式的瀏覽器儲存空間（`dsh.notebook.v1`），不寫入工作階段或檔案。
+- 筆記與資料夾存在本機磁碟（預設 `$DSH_HOME/notebook/notes`）的 Markdown 檔與目錄；Host 半提供 `/notebook` RPC，Client 透過已認證的 connection 通道讀寫。
 
 ## 功能
 
+- **檔案化儲存**：資料夾＝目錄、筆記＝`<標題>.md`；Host 負責路徑安全、原子寫入、同名處理與樂觀鎖（sha256）。
 - **資料夾樹**：新增資料夾／子資料夾、重新命名、刪除（含內容確認）、展開收合、搜尋；目錄欄可一鍵收成窄條，讓編輯區變寬，也能拖曳右側分隔線調整寬度（雙擊分隔線回到預設 272px）。收合狀態與寬度會記住。
 - **Markdown 筆記**：新增、重新命名、刪除；把筆記拖到資料夾（或根層）即移動。
 - **TipTap 所見即所得編輯器**：粗體、底線、斜體、刪除線、標題、引用、無序／有序／待辦清單、行內程式碼、程式碼區塊、分隔線、表格、連結、圖片網址、復原／重做、全螢幕。直接在渲染後的內容上編輯，不需要看 Markdown 語法。工具列與圖示按鈕都有主題化的 tooltip。
 - **自動儲存**：停止輸入後寫入，頁尾顯示「儲存中…／已儲存 HH:MM」、字元數與行數；工具列的儲存鍵與 `⌘S`／`Ctrl+S` 可立即寫入。
 - **匯出**：複製整篇 Markdown、下載 `.md`。
 - **介面語言**：英文、簡體中文、繁體中文（外掛管理頁、側欄與編輯器工具列；工具列是我們自己的元件，直接使用外掛字典）。
+- **儲存設定**：齒輪開啟彈窗；本地分頁可瀏覽／輸入根目錄、驗證可寫性、建立 `dsh-notebook` 子資料夾、搜尋模式與索引狀態；Google／GitHub／WebDAV／S3 分頁可填寫憑證、測試連線、啟用同步；每個欄位有「?」教學與完整設定說明分頁。
+- **雲端同步**：GitHub（私有／push 權限檢查）、Google Drive（OAuth refresh token）、WebDAV（PROPFIND／PUT／MOVE）、S3 相容（SigV4）；存檔後 debounce push、開啟時 pull、可手動「立即同步」；衝突保留 local，remote 另存 `.conflict-<UTC>.md`。
+- **搜尋**：預設 ripgrep（L1）；超過 2,000 篇可建 SQLite FTS5 trigram 索引（L2）；索引可刪、可重建，壞掉會自動退回 ripgrep。
 - **主題**：跟隨 DSH 的淺色／深色主題，並以 `--dsw-alias-*` token 覆蓋編輯器配色。
 - 沒有 CDN 或上傳後端：全螢幕用瀏覽器原生 Fullscreen API；Mermaid、KaTeX、ECharts、程式碼語法高亮、圖片上傳都不提供。圖片以網址插入。
 
@@ -28,6 +32,7 @@
 - **命令列**：
 
   ```sh
+  # 1.3.0 尚未發版；目前先安裝已發佈的 1.2.2
   dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.2
   ```
 
@@ -59,7 +64,7 @@ dsh plugin --profile desktop add ./dsh-notebook-1.2.2.tgz
 ## 使用
 
 1. 從左側欄點 **筆記本**（計算機圖示之後）。
-2. 左欄是資料夾樹：**+** 新增筆記、資料夾圖示新增資料夾；兩者都建立在你目前選取的資料夾，或最上層。目錄標題右側的面板圖示可把目錄收成窄條，再按左側窄條的圖示展開；拖曳目錄右緣可調整寬度。
+2. 左欄是資料夾樹：**+** 新增筆記、資料夾圖示新增資料夾；兩者都建立在你目前選取的資料夾，或最上層。目錄標題右側的面板圖示可把目錄收成窄條，再按左側窄條的圖示展開；拖曳目錄右緣可調整寬度。齒輪開啟「儲存設定」。
 3. 新筆記會選取標題，輸入標題後按 Enter 進入編輯器。
 4. 直接在渲染後的內容上編輯。工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片網址、復原／重做與全螢幕；右上角「Markdown 原始碼」可切到文字模式，套用後重新渲染。
 5. 從別處複製純文字 Markdown 貼上時，只要內容看起來像 Markdown（多行，或含標題／清單／程式碼／表格等語法），會自動解析成所見即所得；從瀏覽器複製的富文本（含 HTML）則保留原本格式。
@@ -75,17 +80,30 @@ dsh plugin --profile desktop remove dsh-notebook
 dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 ```
 
-移除後側欄入口消失，但已儲存的筆記仍在瀏覽器儲存空間中，重新安裝即可看到。
+移除後側欄入口消失，但筆記仍留在磁碟的儲存根目錄；重新安裝並指向同一個根目錄即可看到。
 
 ## 限制
 
-- 筆記存在本機瀏覽器儲存空間（`dsh.notebook.v1`），不寫入工作階段、檔案或任何伺服器，也不跨裝置同步；儲存空間滿時頁尾顯示「未儲存：儲存空間已滿」。
-- 換 origin（例如改用不同 port 的 `dsh web`）會被視為另一個儲存空間；桌面版使用固定的 `dsh-app://app` origin。
+- 筆記存在 Host 指定的本機資料夾（預設 `$DSH_HOME/notebook/notes`）；換資料夾請用「儲存設定」。第一次升級會把既有 `dsh.notebook.v1` 的筆記匯入一次，舊 key 保留。
+- Host 半沒有 HMR：更新外掛的 Host 程式（`index.js`、`host/`）後需要重啟 DSH；Client UI 才會熱更新。
+- 雲端同步以 `fetch` 直接呼叫各家 API；GitHub／WebDAV／S3 用本機 mock server 測過協定，Google 需要你自己的 OAuth Client ID／Secret／refresh token，且 Service Account 尚未提供。S3 目前採 path-style、SigV4；尚未對真實 AWS／R2／MinIO 做端對端測試。
+- 機密優先寫入 `ctx.credentials`；不可用時退回環境變數，最後才是 `$DSH_HOME/notebook/secrets.json`（0600）。UI 只顯示已設定／未設定，不提供「清除機密」按鈕。
+- 搜尋 L1 需要 `rg`；`node:sqlite` 不可用時只做 L1。FTS 索引是衍生資料，可刪、可重建，不進同步。
 - 筆記仍以 Markdown 儲存；TipTap 用 `marked` 解析、編輯後再序列化回 Markdown。原始 HTML、非標準語法或部分巢狀結構可能被正規化或忽略。
-- TipTap 是富文本模型，開啟既有筆記時會把 Markdown 解析成文件，編輯後再序列化回 Markdown；複雜或非標準的 Markdown 語法可能被正規化（例如 HTML、巢狀引用、部分表格對齊）。建議先在來源模式確認重要筆記的長相。
-- 貼上純文字時會用「看起來像 Markdown」的判斷決定是否解析；若你只想貼上字面文字，可先用 Markdown 原始碼模式貼上再套用，或先貼到其他純文字編輯器再貼過來。
+- 貼上純文字時會用「看起來像 Markdown」的判斷決定是否解析；若你只想貼上字面文字，可先用 Markdown 原始碼模式貼上再套用。
 - 沒有版本歷史或資源回收筒，刪除在確認後立即生效。
 - 移動筆記目前用拖曳；列上的操作按鈕可用 Tab 聚焦。
+
+## 儲存位置
+
+- 全域設定：`$DSH_HOME/notebook/settings.json`（0600，非機密）。
+- 預設筆記根目錄：`$DSH_HOME/notebook/notes`（可在設定彈窗更改；不存在時儲存後建立）。
+- 同步狀態：`<root>/.sync/state.json`（不進目錄樹、不進同步）。
+- 索引：`<root>/.index/search.sqlite`（可刪、可重建、不進同步）。
+- 機密：`ctx.credentials` → 環境變數 → `$DSH_HOME/notebook/secrets.json`（0600）。
+- 目錄樹忽略 dotfiles、`.sync/`、`.index/`、`*.tmp-*`；單檔上限 1 MiB。
+- `dsh-learning-tutor` 可把 `notesDir` 指向同一個根目錄。
+- Host/Client 通道走已認證的 `/api/notebook` exact fetch route（不是 `/notebook` prefix channel；DSH 0.2.2 的 `connection.rpc.handle` 會因 owner 缺 `webServer` inject 而失敗）。
 
 ## 目錄結構
 
@@ -94,7 +112,8 @@ dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 | `lib/client.js` | 已打包的瀏覽器 bundle（sidebar 入口、資料夾樹、儲存層、TipTap 編輯器）；提交進版控 |
 | `src/notebook.js` | bundle 原始碼 |
 | `build.mjs` | 以 esbuild 打包；React、react-dom、react/jsx-runtime 保持 external |
-| `index.js`、`cordis.patch.yml` | Host 半與 bundle 列；Host 半不做事 |
+| `index.js`、`host/` | Host 半：`/notebook` RPC、檔案層、設定與路徑安全 |
+| `cordis.patch.yml` | bundle 列 |
 | `locale/*.json` | 外掛管理頁的顯示文字（`en`、`zh`、`zh-TW`） |
 | `icon.svg` | 外掛清單圖示 |
 | `tools/` | 驗證與發佈腳本，**不會被打包** |
@@ -107,11 +126,15 @@ dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 pnpm install
 node build.mjs
 node tools/verify-bundle.mjs
+node tools/check-host.mjs
+node tools/check-sync.mjs
+node tools/check-providers.mjs
+node tools/check-search.mjs
 node tools/check-client.mjs
 node tools/check-pack.mjs
 ```
 
-`check-client` 會在 VM 樁環境載入 `lib/client.js`、呼叫 `apply(ctx)`，驗證服務注入、`main`／`sidebar.panellist` 註冊、目錄設定持久化與首次種子，不需要瀏覽器。
+`check-host` 測試 Host 檔案層／設定／路徑安全／RPC；`check-sync` 用記憶體 provider 測試 push／pull／衝突／刪除；`check-providers` 用本機 mock server 測 GitHub／Google／WebDAV／S3；`check-search` 測 FTS／ripgrep；`check-client` 在 VM 樁環境載入 `lib/client.js`，用假的 `/api/notebook` RPC 驗證遠端 store、首次種子、UI 設定持久化與 `main`／`sidebar.panellist` 註冊，不需要瀏覽器。
 
 ## 更新 TipTap
 

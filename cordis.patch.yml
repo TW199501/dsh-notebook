@@ -1,3 +1,4 @@
 - insert:
     - id: notebook
       name: 'dsh-notebook'
+      inject: ['connection']

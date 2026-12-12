@@ -33,6 +33,8 @@ export class NotebookHost {
     this.search = null;
     this.settingsReady = null;
     this.storageReady = null;
+    this.root = path.join(options.dshHome, 'notebook', 'notes');
+    this.rootListeners = new Set();
   }
 
   async ensureSettings() {
@@ -42,6 +44,8 @@ export class NotebookHost {
         .then(() => {
           this.sync = new SyncManager({ settings: this.settings, root: this.settings.getRoot() });
           this.search = new SearchManager({ settings: this.settings, root: this.settings.getRoot() });
+          this.root = this.settings.getRoot();
+          this.emitRootChange();
           void this.search.startupRebuild();
         })
         .catch((error) => {
@@ -108,6 +112,8 @@ export class NotebookHost {
           await this.ensureStorage();
           this.sync?.setRoot(saved.local.dir);
           this.search?.setRoot(saved.local.dir);
+          this.root = saved.local.dir;
+          this.emitRootChange();
           return { ok: true, value: saved };
         }
         case 'settings.test':
@@ -216,9 +222,36 @@ export class NotebookHost {
     return assertNotePath(value);
   }
 
+  /** Current notebook root directory (absolute path), for Host↔Host consumers. */
+  getRoot() {
+    return this.root;
+  }
+
+  /**
+   * Subscribe to root-directory changes. Returns a disposer.
+   * @param {(root: string) => void} listener
+   */
+  onChange(listener) {
+    this.rootListeners.add(listener);
+    return () => {
+      this.rootListeners.delete(listener);
+    };
+  }
+
+  emitRootChange() {
+    for (const listener of Array.from(this.rootListeners)) {
+      try {
+        listener(this.root);
+      } catch (error) {
+        console.warn('notebook: root change listener failed', error);
+      }
+    }
+  }
+
   async dispose() {
     this.sync?.dispose();
     void this.search?.dispose();
     this.storage = null;
+    this.rootListeners.clear();
   }
 }

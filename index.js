@@ -33,6 +33,14 @@ export function apply(ctx) {
   }
   const host = new NotebookHost({ dshHome: dshHome(), version: packageVersion(), credentials });
 
+  // Host↔Host contract for dsh-learning-tutor and any same-realm consumer:
+  // expose the current root directory without forcing them through the
+  // browser↔Host RPC channel.
+  ctx.provide('notebook', {
+    rootDir: () => host.getRoot(),
+    onChange: (listener) => host.onChange(listener),
+  });
+
   ctx.effect(() => {
     const dispose = ctx.connection.fetch.register({
       path: '/api/notebook',

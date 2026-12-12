@@ -23,13 +23,22 @@ jobs:
           node-version: '24'
 
       - name: JavaScript syntax
-        run: node --check lib/client.js && node --check index.js && node --check host/errors.js && node --check host/paths.js && node --check host/storage.js && node --check host/settings.js && node --check host/host.js && node --check src/notebook.js && node --check build.mjs
+        run: node --check lib/client.js && node --check index.js && node --check host/errors.js && node --check host/paths.js && node --check host/storage.js && node --check host/settings.js && node --check host/host.js && node --check host/sync.js && node --check host/search.js && node --check host/providers/github.js && node --check host/providers/google.js && node --check host/providers/webdav.js && node --check host/providers/s3.js && node --check src/notebook.js && node --check build.mjs
 
       - name: Bundle, manifest and metadata invariants
         run: node tools/verify-bundle.mjs
 
       - name: Host file layer and RPC dispatch
         run: node tools/check-host.mjs
+
+      - name: Sync core
+        run: node tools/check-sync.mjs
+
+      - name: Provider protocols
+        run: node tools/check-providers.mjs
+
+      - name: Search index and ripgrep
+        run: node tools/check-search.mjs
 
       - name: Client registration contract
         run: node tools/check-client.mjs

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Notebook",
-    "description": "File-backed Markdown notebook for DeepSeek Harness: notes are .md files in folders, edited with TipTap WYSIWYG. Open Storage settings to choose the root folder, validate it, or migrate the old localStorage notebook. Cloud sync and the search index arrive in later milestones."
+    "description": "File-backed Markdown notebook for DeepSeek Harness: notes are .md files in folders, edited with TipTap WYSIWYG. Choose the root folder in Storage settings, then optionally sync through GitHub, Google Drive, WebDAV or S3-compatible storage. Search uses ripgrep and can build a rebuildable SQLite FTS index for large notebooks. Version 1.3.0 is not released yet."
   }
 }

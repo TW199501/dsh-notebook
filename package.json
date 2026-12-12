@@ -3,7 +3,7 @@
   "version": "1.3.0",
   "private": true,
   "type": "module",
-  "description": "Notebook entry for DeepSeek Harness: file-backed Markdown notes in folders, a TipTap WYSIWYG editor, and storage settings.",
+  "description": "Notebook entry for DeepSeek Harness: file-backed Markdown notes, TipTap WYSIWYG, cloud sync providers, and ripgrep/SQLite search.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",
@@ -23,11 +23,14 @@
   "scripts": {
     "build": "node build.mjs",
     "verify": "node tools/verify-bundle.mjs",
-    "check": "node tools/verify-bundle.mjs && node tools/check-host.mjs && node tools/check-client.mjs && node tools/check-pack.mjs",
+    "check": "node tools/verify-bundle.mjs && node tools/check-host.mjs && node tools/check-sync.mjs && node tools/check-providers.mjs && node tools/check-search.mjs && node tools/check-client.mjs && node tools/check-pack.mjs",
     "release": "node tools/release.mjs",
     "update:editor": "node tools/update-editor.mjs",
     "update:editor:check": "node tools/update-editor.mjs --check",
-    "check:host": "node tools/check-host.mjs"
+    "check:host": "node tools/check-host.mjs",
+    "check:sync": "node tools/check-sync.mjs",
+    "check:providers": "node tools/check-providers.mjs",
+    "check:search": "node tools/check-search.mjs"
   },
   "devDependencies": {
     "@tiptap/core": "3.35.2",

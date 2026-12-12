@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，筆記就是磁碟上的 `.md` 檔、資料夾就是目錄。以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供粗斜體、底線、標題、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕；另保留 Markdown 原始碼模式。
 
-- 版本 `1.3.0`（里程碑 A：檔案化儲存、儲存設定彈窗、localStorage 遷移；TipTap WYSIWYG 編輯器）。
+- 版本 `1.3.0`（里程碑 A–D：檔案化儲存、儲存設定、GitHub／Google Drive／WebDAV／S3 同步、ripgrep／SQLite FTS 搜尋；**尚未發版**）。
 - 以 DeepSeek Harness `0.2.2-rc.5` 的 Web 用戶端模組表建置（頁面提供 React 18.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機磁碟（預設 `$DSH_HOME/notebook/notes`）的 Markdown 檔與目錄；Host 半提供 `/notebook` RPC，Client 透過已認證的 connection 通道讀寫。
 
@@ -17,7 +17,9 @@
 - **自動儲存**：停止輸入後寫入，頁尾顯示「儲存中…／已儲存 HH:MM」、字元數與行數；工具列的儲存鍵與 `⌘S`／`Ctrl+S` 可立即寫入。
 - **匯出**：複製整篇 Markdown、下載 `.md`。
 - **介面語言**：英文、簡體中文、繁體中文（外掛管理頁、側欄與編輯器工具列；工具列是我們自己的元件，直接使用外掛字典）。
-- **儲存設定**：目錄樹右上齒輪開啟彈窗；本地分頁可瀏覽／輸入根目錄、驗證可寫性、建立 `dsh-notebook` 子資料夾、查看目前路徑；每個欄位有「?」教學與完整設定說明分頁。Google／GitHub／WebDAV／S3 分頁會在後續里程碑啟用。
+- **儲存設定**：齒輪開啟彈窗；本地分頁可瀏覽／輸入根目錄、驗證可寫性、建立 `dsh-notebook` 子資料夾、搜尋模式與索引狀態；Google／GitHub／WebDAV／S3 分頁可填寫憑證、測試連線、啟用同步；每個欄位有「?」教學與完整設定說明分頁。
+- **雲端同步**：GitHub（私有／push 權限檢查）、Google Drive（OAuth refresh token）、WebDAV（PROPFIND／PUT／MOVE）、S3 相容（SigV4）；存檔後 debounce push、開啟時 pull、可手動「立即同步」；衝突保留 local，remote 另存 `.conflict-<UTC>.md`。
+- **搜尋**：預設 ripgrep（L1）；超過 2,000 篇可建 SQLite FTS5 trigram 索引（L2）；索引可刪、可重建，壞掉會自動退回 ripgrep。
 - **主題**：跟隨 DSH 的淺色／深色主題，並以 `--dsw-alias-*` token 覆蓋編輯器配色。
 - 沒有 CDN 或上傳後端：全螢幕用瀏覽器原生 Fullscreen API；Mermaid、KaTeX、ECharts、程式碼語法高亮、圖片上傳都不提供。圖片以網址插入。
 
@@ -30,7 +32,8 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.3.0
+  # 1.3.0 尚未發版；目前先安裝已發佈的 1.2.2
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.2.2
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。
@@ -54,8 +57,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-notebook
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-notebook-1.3.0.tgz（內容由 package.json 的 files 決定）
-dsh plugin --profile desktop add ./dsh-notebook-1.3.0.tgz
+pnpm pack            # 產生 dsh-notebook-1.2.2.tgz（內容由 package.json 的 files 決定）
+dsh plugin --profile desktop add ./dsh-notebook-1.2.2.tgz
 ```
 
 ## 使用
@@ -81,13 +84,13 @@ dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 
 ## 限制
 
-- 筆記存在 Host 指定的本機資料夾（預設 `$DSH_HOME/notebook/notes`），不是瀏覽器儲存空間；換資料夾請用「儲存設定」。第一次升級會把既有 `dsh.notebook.v1` 的筆記匯入一次，舊 key 保留。
+- 筆記存在 Host 指定的本機資料夾（預設 `$DSH_HOME/notebook/notes`）；換資料夾請用「儲存設定」。第一次升級會把既有 `dsh.notebook.v1` 的筆記匯入一次，舊 key 保留。
 - Host 半沒有 HMR：更新外掛的 Host 程式（`index.js`、`host/`）後需要重啟 DSH；Client UI 才會熱更新。
-- 目前只有**本地資料夾**可用；Google Drive／GitHub／WebDAV／S3 同步在後續里程碑（B/C）實作，設定彈窗先顯示占位分頁與教學。
-- 搜尋目前只比對標題與已載入的內文； ripgrep／SQLite 索引在里程碑 D。
+- 雲端同步以 `fetch` 直接呼叫各家 API；GitHub／WebDAV／S3 用本機 mock server 測過協定，Google 需要你自己的 OAuth Client ID／Secret／refresh token，且 Service Account 尚未提供。S3 目前採 path-style、SigV4；尚未對真實 AWS／R2／MinIO 做端對端測試。
+- 機密優先寫入 `ctx.credentials`；不可用時退回環境變數，最後才是 `$DSH_HOME/notebook/secrets.json`（0600）。UI 只顯示已設定／未設定，不提供「清除機密」按鈕。
+- 搜尋 L1 需要 `rg`；`node:sqlite` 不可用時只做 L1。FTS 索引是衍生資料，可刪、可重建，不進同步。
 - 筆記仍以 Markdown 儲存；TipTap 用 `marked` 解析、編輯後再序列化回 Markdown。原始 HTML、非標準語法或部分巢狀結構可能被正規化或忽略。
-- TipTap 是富文本模型，開啟既有筆記時會把 Markdown 解析成文件，編輯後再序列化回 Markdown；複雜或非標準的 Markdown 語法可能被正規化（例如 HTML、巢狀引用、部分表格對齊）。建議先在來源模式確認重要筆記的長相。
-- 貼上純文字時會用「看起來像 Markdown」的判斷決定是否解析；若你只想貼上字面文字，可先用 Markdown 原始碼模式貼上再套用，或先貼到其他純文字編輯器再貼過來。
+- 貼上純文字時會用「看起來像 Markdown」的判斷決定是否解析；若你只想貼上字面文字，可先用 Markdown 原始碼模式貼上再套用。
 - 沒有版本歷史或資源回收筒，刪除在確認後立即生效。
 - 移動筆記目前用拖曳；列上的操作按鈕可用 Tab 聚焦。
 
@@ -95,8 +98,9 @@ dsh plugin --profile desktop add github:TW199501/dsh-notebook#v<新版本>
 
 - 全域設定：`$DSH_HOME/notebook/settings.json`（0600，非機密）。
 - 預設筆記根目錄：`$DSH_HOME/notebook/notes`（可在設定彈窗更改；不存在時儲存後建立）。
-- 同步狀態：`<root>/.sync/`（不進目錄樹、不進同步）。
-- 機密：`ctx.credentials` 優先，其次環境變數，最後 `$DSH_HOME/notebook/secrets.json`（0600）；UI 只顯示已設定／未設定。
+- 同步狀態：`<root>/.sync/state.json`（不進目錄樹、不進同步）。
+- 索引：`<root>/.index/search.sqlite`（可刪、可重建、不進同步）。
+- 機密：`ctx.credentials` → 環境變數 → `$DSH_HOME/notebook/secrets.json`（0600）。
 - 目錄樹忽略 dotfiles、`.sync/`、`.index/`、`*.tmp-*`；單檔上限 1 MiB。
 - `dsh-learning-tutor` 可把 `notesDir` 指向同一個根目錄。
 - Host/Client 通道走已認證的 `/api/notebook` exact fetch route（不是 `/notebook` prefix channel；DSH 0.2.2 的 `connection.rpc.handle` 會因 owner 缺 `webServer` inject 而失敗）。
@@ -123,11 +127,14 @@ pnpm install
 node build.mjs
 node tools/verify-bundle.mjs
 node tools/check-host.mjs
+node tools/check-sync.mjs
+node tools/check-providers.mjs
+node tools/check-search.mjs
 node tools/check-client.mjs
 node tools/check-pack.mjs
 ```
 
-`check-host` 用 Node 內建模組測試 Host 檔案層、設定、路徑安全與 RPC dispatch；`check-client` 在 VM 樁環境載入 `lib/client.js`，用假的 `/notebook` RPC 驗證遠端 store、首次種子、UI 設定持久化與 `main`／`sidebar.panellist` 註冊，不需要瀏覽器。
+`check-host` 測試 Host 檔案層／設定／路徑安全／RPC；`check-sync` 用記憶體 provider 測試 push／pull／衝突／刪除；`check-providers` 用本機 mock server 測 GitHub／Google／WebDAV／S3；`check-search` 測 FTS／ripgrep；`check-client` 在 VM 樁環境載入 `lib/client.js`，用假的 `/api/notebook` RPC 驗證遠端 store、首次種子、UI 設定持久化與 `main`／`sidebar.panellist` 註冊，不需要瀏覽器。
 
 ## 更新 TipTap
 

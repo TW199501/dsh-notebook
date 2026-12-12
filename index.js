@@ -25,7 +25,13 @@ function dshHome() {
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export function apply(ctx) {
-  const host = new NotebookHost({ dshHome: dshHome(), version: packageVersion() });
+  let credentials;
+  try {
+    credentials = ctx.get('credentials');
+  } catch (error) {
+    credentials = undefined;
+  }
+  const host = new NotebookHost({ dshHome: dshHome(), version: packageVersion(), credentials });
 
   ctx.effect(() => {
     const dispose = ctx.connection.fetch.register({

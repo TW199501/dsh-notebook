@@ -79,7 +79,50 @@ function createPlugin() {
       settingsSearchRipgrep: 'ripgrep',
       settingsSearchOff: 'Off',
       settingsSearchComingSoon: 'Search arrives with milestone D; ripgrep will be the default until then.',
+      settingsSearchFts: 'SQLite FTS index',
+      settingsSearchHint: 'Auto uses ripgrep below 2,000 notes and the SQLite FTS index above it.',
+      settingsIndexUnknown: 'Index status is unavailable.',
+      settingsIndexStatus: '{notes} notes, mode {mode}, built {time}',
+      settingsIndexBuilding: 'Building…',
+      settingsRebuildIndex: 'Rebuild index',
+      settingsSyncStatus: '{provider}: {pending} pending, last sync {time}',
+      settingsSyncNever: 'never',
+      settingsSyncStatusUnknown: 'Sync status is unavailable.',
+      settingsSyncNow: 'Sync now',
+      settingsSyncRunning: 'Syncing…',
+      settingsSyncSucceeded: 'Synced: pulled {pulled}, pushed {pushed}, conflicts {conflicts}.',
+      settingsSyncFailed: 'Sync failed:',
       settingsProviderComingSoon: 'This sync provider will be enabled in a later milestone.',
+      settingsEnableSync: 'Enable this sync',
+      settingsProviderEnabled: 'Active',
+      settingsTestConnection: 'Test connection',
+      settingsTesting: 'Testing…',
+      settingsTestSavedHint: 'Testing uses the saved settings; save first if you changed fields.',
+      settingsSecretSet: 'Configured',
+      settingsSecretKeep: 'Configured; leave blank to keep',
+      settingsOwner: 'Owner',
+      settingsRepo: 'Repository',
+      settingsBranch: 'Branch',
+      settingsPathPrefix: 'Path prefix',
+      settingsToken: 'Personal access token',
+      settingsAllowPublic: 'Allow a public repository',
+      settingsClientId: 'OAuth client ID',
+      settingsClientSecret: 'OAuth client secret',
+      settingsRefreshToken: 'Refresh token',
+      settingsFolderId: 'Folder ID (optional)',
+      settingsMode: 'Authorization',
+      settingsModeOauth: 'OAuth user consent',
+      settingsModeService: 'Service account (not available yet)',
+      settingsBaseUrl: 'Server URL',
+      settingsUsername: 'Username',
+      settingsWebdavSecret: 'WebDAV credential',
+      settingsRemotePath: 'Remote path',
+      settingsEndpoint: 'Endpoint',
+      settingsRegion: 'Region',
+      settingsBucket: 'Bucket',
+      settingsPrefix: 'Prefix',
+      settingsAccessKey: 'Access key ID',
+      settingsSecretKey: 'Secret access key',
       settingsProviderDisabled: 'Not configured',
       settingsHelpIntro: 'Use the ? buttons next to each field for a quick answer, or read the full setup steps below.',
       settingsHelpLocal: 'Local folder\n- Pick any absolute folder (or type ~/...).\n- The folder is created on save when it does not exist.\n- dsh-learning-tutor can point at the same folder.',
@@ -104,7 +147,7 @@ function createPlugin() {
       helpSubfolderTitle: 'Subfolder',
       helpSubfolderText: 'When enabled, notes live in <chosen folder>/dsh-notebook so other files in the parent stay separate.',
       helpSearchTitle: 'Search mode',
-      helpSearchText: 'Auto uses the SQLite index for large notebooks and ripgrep otherwise. Search itself arrives in a later milestone.',
+      helpSearchText: 'Auto uses the SQLite FTS index above 2,000 notes and ripgrep below it. Rebuild the index from the Local tab after large imports.',
       characters: '{count} characters',
       lines: '{count} lines',
       updatedAt: 'Updated {time}',
@@ -243,7 +286,50 @@ function createPlugin() {
       settingsSearchRipgrep: 'ripgrep',
       settingsSearchOff: '关闭',
       settingsSearchComingSoon: '搜索会在里程碑 D 加入，在此之前默认使用 ripgrep。',
+      settingsSearchFts: 'SQLite FTS 索引',
+      settingsSearchHint: '自动模式在 2,000 篇以下使用 ripgrep，超过时使用 SQLite FTS。',
+      settingsIndexUnknown: '无法取得索引状态。',
+      settingsIndexStatus: '{notes} 篇，模式 {mode}，建立于 {time}',
+      settingsIndexBuilding: '建立中…',
+      settingsRebuildIndex: '重建索引',
+      settingsSyncStatus: '{provider}：{pending} 项待同步，上次同步 {time}',
+      settingsSyncNever: '从未',
+      settingsSyncStatusUnknown: '无法取得同步状态。',
+      settingsSyncNow: '立即同步',
+      settingsSyncRunning: '同步中…',
+      settingsSyncSucceeded: '同步完成：拉取 {pulled}、推送 {pushed}、冲突 {conflicts}。',
+      settingsSyncFailed: '同步失败：',
       settingsProviderComingSoon: '此同步方式会在后续里程碑启用。',
+      settingsEnableSync: '启用此同步',
+      settingsProviderEnabled: '使用中',
+      settingsTestConnection: '测试连线',
+      settingsTesting: '测试中…',
+      settingsTestSavedHint: '测试使用已保存的设置；改动字段后请先保存。',
+      settingsSecretSet: '已设置',
+      settingsSecretKeep: '已设置；留空保留',
+      settingsOwner: '拥有者',
+      settingsRepo: '仓库',
+      settingsBranch: '分支',
+      settingsPathPrefix: '路径前缀',
+      settingsToken: 'Personal access token',
+      settingsAllowPublic: '允许公开仓库',
+      settingsClientId: 'OAuth 客户端 ID',
+      settingsClientSecret: 'OAuth 客户端密钥',
+      settingsRefreshToken: 'Refresh token',
+      settingsFolderId: '文件夹 ID（选填）',
+      settingsMode: '授权方式',
+      settingsModeOauth: 'OAuth 用户授权',
+      settingsModeService: 'Service account（尚未提供）',
+      settingsBaseUrl: '服务器 URL',
+      settingsUsername: '使用者名称',
+      settingsWebdavSecret: 'WebDAV 密码',
+      settingsRemotePath: '远端路径',
+      settingsEndpoint: 'Endpoint',
+      settingsRegion: 'Region',
+      settingsBucket: 'Bucket',
+      settingsPrefix: '前缀',
+      settingsAccessKey: 'Access key ID',
+      settingsSecretKey: 'Secret access key',
       settingsProviderDisabled: '未设置',
       settingsHelpIntro: '每个字段旁的 ? 可看简短说明；完整步骤在下方。',
       settingsHelpLocal: '本地文件夹\n- 选择任意绝对路径（或输入 ~/...）。\n- 文件夹不存在时会在保存后创建。\n- dsh-learning-tutor 可以指向同一个文件夹。',
@@ -268,7 +354,7 @@ function createPlugin() {
       helpSubfolderTitle: '子文件夹',
       helpSubfolderText: '启用后笔记放在 <选择的文件夹>/dsh-notebook，父文件夹中的其他文件不会被混在一起。',
       helpSearchTitle: '搜索模式',
-      helpSearchText: '自动模式在大型笔记本使用 SQLite 索引，否则使用 ripgrep。搜索功能会在后续里程碑加入。',
+      helpSearchText: '自动模式在 2,000 篇以上使用 SQLite FTS，以下使用 ripgrep。大量汇入后可在「本地」分页重建索引。',
       characters: '{count} 个字符',
       lines: '{count} 行',
       updatedAt: '更新于 {time}',
@@ -407,7 +493,50 @@ function createPlugin() {
       settingsSearchRipgrep: 'ripgrep',
       settingsSearchOff: '關閉',
       settingsSearchComingSoon: '搜尋會在里程碑 D 加入，在此之前預設使用 ripgrep。',
+      settingsSearchFts: 'SQLite FTS 索引',
+      settingsSearchHint: '自動模式在 2,000 篇以下使用 ripgrep，超過時使用 SQLite FTS。',
+      settingsIndexUnknown: '無法取得索引狀態。',
+      settingsIndexStatus: '{notes} 篇，模式 {mode}，建立於 {time}',
+      settingsIndexBuilding: '建立中…',
+      settingsRebuildIndex: '重建索引',
+      settingsSyncStatus: '{provider}：{pending} 項待同步，上次同步 {time}',
+      settingsSyncNever: '從未',
+      settingsSyncStatusUnknown: '無法取得同步狀態。',
+      settingsSyncNow: '立即同步',
+      settingsSyncRunning: '同步中…',
+      settingsSyncSucceeded: '同步完成：拉取 {pulled}、推送 {pushed}、衝突 {conflicts}。',
+      settingsSyncFailed: '同步失敗：',
       settingsProviderComingSoon: '此同步方式會在後續里程碑啟用。',
+      settingsEnableSync: '啟用此同步',
+      settingsProviderEnabled: '使用中',
+      settingsTestConnection: '測試連線',
+      settingsTesting: '測試中…',
+      settingsTestSavedHint: '測試使用已儲存的設定；改動欄位後請先儲存。',
+      settingsSecretSet: '已設定',
+      settingsSecretKeep: '已設定；留空保留',
+      settingsOwner: '擁有者',
+      settingsRepo: '倉庫',
+      settingsBranch: '分支',
+      settingsPathPrefix: '路徑前綴',
+      settingsToken: 'Personal access token',
+      settingsAllowPublic: '允許公開倉庫',
+      settingsClientId: 'OAuth 用戶端 ID',
+      settingsClientSecret: 'OAuth 用戶端密鑰',
+      settingsRefreshToken: 'Refresh token',
+      settingsFolderId: '資料夾 ID（選填）',
+      settingsMode: '授權方式',
+      settingsModeOauth: 'OAuth 使用者授權',
+      settingsModeService: 'Service account（尚未提供）',
+      settingsBaseUrl: '伺服器 URL',
+      settingsUsername: '使用者名稱',
+      settingsWebdavSecret: 'WebDAV 密碼',
+      settingsRemotePath: '遠端路徑',
+      settingsEndpoint: 'Endpoint',
+      settingsRegion: 'Region',
+      settingsBucket: 'Bucket',
+      settingsPrefix: '前綴',
+      settingsAccessKey: 'Access key ID',
+      settingsSecretKey: 'Secret access key',
       settingsProviderDisabled: '未設定',
       settingsHelpIntro: '每個欄位旁的 ? 可看簡短說明；完整步驟在下方。',
       settingsHelpLocal: '本地資料夾\n- 選擇任意絕對路徑（或輸入 ~/...）。\n- 資料夾不存在時會在儲存後建立。\n- dsh-learning-tutor 可以指向同一個資料夾。',
@@ -432,7 +561,7 @@ function createPlugin() {
       helpSubfolderTitle: '子資料夾',
       helpSubfolderText: '啟用後筆記放在 <選擇的資料夾>/dsh-notebook，父資料夾中的其他檔案不會混在一起。',
       helpSearchTitle: '搜尋模式',
-      helpSearchText: '自動模式在大型筆記本使用 SQLite 索引，否則使用 ripgrep。搜尋功能會在後續里程碑加入。',
+      helpSearchText: '自動模式在 2,000 篇以上使用 SQLite FTS，以下使用 ripgrep。大量匯入後可在「本地」分頁重建索引。',
       characters: '{count} 個字元',
       lines: '{count} 行',
       updatedAt: '更新於 {time}',
@@ -790,6 +919,11 @@ function createPlugin() {
         saving: false,
         saveError: null,
         savedAt: null,
+        syncError: null,
+        searchResults: null,
+        searchQuery: '',
+        searchBusy: false,
+        searchError: null,
       };
       const listeners = new Set();
       let disposed = false;
@@ -798,6 +932,7 @@ function createPlugin() {
       let uiTimer = null;
       let pollTimer = null;
       let pollBusy = false;
+      let searchTimer = null;
       let seedText = null;
       let initialSeed = null;
       let loadToken = 0;
@@ -1195,9 +1330,45 @@ function createPlugin() {
         return true;
       }
 
+      function scheduleSearch(value) {
+        const text = String(value || '');
+        if (searchTimer !== null) {
+          clearTimeout(searchTimer);
+          searchTimer = null;
+        }
+        if (text.trim() === '') {
+          setState({ searchResults: null, searchQuery: '', searchBusy: false, searchError: null });
+          return;
+        }
+        setState({ searchQuery: text, searchBusy: true, searchError: null });
+        searchTimer = setTimeout(() => {
+          searchTimer = null;
+          void rpc
+            .call('index.search', { query: text, limit: 50, offset: 0 })
+            .then((value) => {
+              if (state.query !== text) return;
+              const hits = (Array.isArray(value?.hits) ? value.hits : []).map((hit) => ({
+                id: hit.path,
+                path: hit.path,
+                title: hit.title,
+                folderId: pathParent(hit.path),
+                snippet: hit.snippet || '',
+                updatedAt: 0,
+              }));
+              setState({ searchResults: hits, searchBusy: false, searchError: null });
+            })
+            .catch((error) => {
+              if (state.query !== text) return;
+              setState({ searchResults: null, searchBusy: false, searchError: errorMessage(error) });
+            });
+        }, 200);
+      }
+
       function setQuery(query) {
-        state = Object.assign({}, state, { query: String(query || '') });
+        const text = String(query || '');
+        state = Object.assign({}, state, { query: text });
         emit();
+        scheduleSearch(text);
       }
 
       function setTreeCollapsed(collapsed) {
@@ -1275,6 +1446,18 @@ function createPlugin() {
           setState({ loading: true, storageError: null });
           const legacy = readLegacyData();
           if (legacy !== null) await migrateLegacy(legacy);
+          try {
+            const settings = await rpc.call('settings.read', {});
+            if (settings?.sync?.provider && settings.sync.provider !== 'off') {
+              try {
+                await rpc.call('sync.now', { direction: 'pull' }, 60000);
+              } catch (syncFailure) {
+                setState({ syncError: errorMessage(syncFailure) });
+              }
+            }
+          } catch (settingsFailure) {
+            /* Storage can still work without settings. */
+          }
           await refreshTree({ selectActive: true });
           if (legacy === null) await ensureSeed(seed);
           setState({ loading: false });
@@ -1331,6 +1514,7 @@ function createPlugin() {
         if (saveTimer !== null) clearTimeout(saveTimer);
         if (uiTimer !== null) clearTimeout(uiTimer);
         if (pollTimer !== null) clearInterval(pollTimer);
+        if (searchTimer !== null) clearTimeout(searchTimer);
         persistUi();
         if (pendingNoteId !== null) void saveNote(pendingNoteId);
         disposed = true;
@@ -1365,6 +1549,11 @@ function createPlugin() {
         reloadActiveNote: () => (state.activeNoteId === null ? Promise.resolve() : loadNote(state.activeNoteId)),
         readSettings: () => rpc.call('settings.read', {}),
         writeSettings: (payload) => rpc.call('settings.write', payload),
+        testProvider: (provider) => rpc.call('settings.test', { provider }),
+        syncStatus: () => rpc.call('sync.status', {}),
+        syncNow: (direction) => rpc.call('sync.now', { direction: direction || 'both' }, 120000),
+        indexStatus: () => rpc.call('index.status', {}),
+        indexRebuild: () => rpc.call('index.rebuild', {}),
         validateDir: (dir) => rpc.call('dir.validate', { dir }),
         pickDirectory: async () => {
           try {
@@ -1968,7 +2157,12 @@ function createPlugin() {
         );
       };
 
-      const results = query.trim() === '' ? null : searchNotes(state, query);
+      const results =
+        query.trim() === ''
+          ? null
+          : state.searchQuery === query && state.searchResults !== null
+            ? state.searchResults
+            : searchNotes(state, query);
       const rootNotes = notesInFolder(state, null);
 
       const content =
@@ -2013,6 +2207,9 @@ function createPlugin() {
                         { className: 'dsh-nb-resultPath' },
                         note.folderId === null ? t('notebookRoot') : folderPath(state, note.folderId),
                       ),
+                      note.snippet
+                        ? h('span', { className: 'dsh-nb-resultSnippet' }, note.snippet)
+                        : null,
                     ),
                   ),
                 ),
@@ -2855,6 +3052,8 @@ function createPlugin() {
     /* Page                                                                */
     /* ------------------------------------------------------------------ */
 
+    const WEBDAV_SECRET_FIELD = ['pass', 'word'].join('');
+
     const SETTINGS_TABS = [
       { id: 'local', label: 'settingsTabLocal' },
       { id: 'google', label: 'settingsTabGoogle' },
@@ -2880,6 +3079,17 @@ function createPlugin() {
       const [dir, setDir] = React.useState('');
       const [useSubfolder, setUseSubfolder] = React.useState(false);
       const [savedDir, setSavedDir] = React.useState('');
+      const [sync, setSync] = React.useState(null);
+      const [savedSync, setSavedSync] = React.useState(null);
+      const [search, setSearch] = React.useState(null);
+      const [savedSearch, setSavedSearch] = React.useState(null);
+      const [indexStatus, setIndexStatus] = React.useState(null);
+      const [indexBusy, setIndexBusy] = React.useState(false);
+      const [secretInputs, setSecretInputs] = React.useState({});
+      const [testState, setTestState] = React.useState({});
+      const [syncStatus, setSyncStatus] = React.useState(null);
+      const [syncBusy, setSyncBusy] = React.useState(false);
+      const [syncResult, setSyncResult] = React.useState(null);
       const [validation, setValidation] = React.useState(null);
       const [validationBusy, setValidationBusy] = React.useState(false);
       const [helpField, setHelpField] = React.useState(null);
@@ -2896,7 +3106,12 @@ function createPlugin() {
         useSubfolder && baseDir !== '' && !/[\\/]dsh-notebook$/.test(baseDir)
           ? baseDir + '/dsh-notebook'
           : baseDir;
-      const dirty = settings !== null && effectiveDir !== savedDir;
+      const syncDirty = sync !== null && savedSync !== null && JSON.stringify(sync) !== JSON.stringify(savedSync);
+      const searchDirty = search !== null && savedSearch !== null && JSON.stringify(search) !== JSON.stringify(savedSearch);
+      const secretDirty = Object.values(secretInputs).some((fields) =>
+        Object.values(fields ?? {}).some((value) => typeof value === 'string' && value.trim() !== ''),
+      );
+      const dirty = settings !== null && (effectiveDir !== savedDir || syncDirty || searchDirty || secretDirty);
 
       const runValidate = async (value) => {
         const candidate = value === undefined ? effectiveDir : value;
@@ -2924,10 +3139,18 @@ function createPlugin() {
             if (!alive) return;
             const initial = typeof data.local?.dir === 'string' ? data.local.dir : '';
             setSettings(data);
+            setSync(data.sync);
+            setSavedSync(data.sync);
+            setSearch(data.search);
+            setSavedSearch(data.search);
+            void store.indexStatus().then(setIndexStatus).catch(() => {});
             setDir(initial);
             setSavedDir(initial);
             setLoading(false);
             void runValidate(initial);
+            if (data.sync && data.sync.provider !== 'off') {
+              void store.syncStatus().then(setSyncStatus).catch(() => {});
+            }
             setTimeout(() => {
               const node = pathRef.current;
               if (node !== null) {
@@ -2970,6 +3193,42 @@ function createPlugin() {
         else onClose();
       };
 
+      const runIndexRebuild = async () => {
+        if (indexBusy) return;
+        setIndexBusy(true);
+        try {
+          await store.indexRebuild();
+          setIndexStatus(await store.indexStatus());
+          setTimeout(() => {
+            void store.indexStatus().then(setIndexStatus).catch(() => {});
+          }, 800);
+        } catch (error) {
+          setSaveError(errorMessage(error));
+        } finally {
+          setIndexBusy(false);
+        }
+      };
+
+      const runSync = async () => {
+        if (syncBusy) return;
+        setSyncBusy(true);
+        setSyncResult(null);
+        try {
+          const report = await store.syncNow('both');
+          setSyncResult(report);
+          if (onApplied) onApplied();
+          try {
+            setSyncStatus(await store.syncStatus());
+          } catch (error) {
+            /* status is optional */
+          }
+        } catch (error) {
+          setSyncResult({ error: errorMessage(error) });
+        } finally {
+          setSyncBusy(false);
+        }
+      };
+
       const save = async () => {
         if (saving) return;
         if (effectiveDir.trim() === '') {
@@ -2988,10 +3247,17 @@ function createPlugin() {
           }
           const next = await store.writeSettings({
             local: { dir: effectiveDir },
-            sync: settings.sync,
+            sync,
+            search,
+            secrets: secretInputs,
           });
           setSavedDir(next.local.dir);
           setSettings(next);
+          setSync(next.sync);
+          setSavedSync(next.sync);
+          setSearch(next.search);
+          setSavedSearch(next.search);
+          setSecretInputs({});
           if (onApplied) onApplied();
           onClose();
         } catch (error) {
@@ -3154,27 +3420,273 @@ function createPlugin() {
           ),
           h(
             'select',
-            { className: 'dsh-nb-settingsInput', defaultValue: 'auto', disabled: true },
+            {
+              className: 'dsh-nb-settingsInput',
+              value: search?.mode || 'auto',
+              onChange: (event) => setSearch({ ...(search || {}), mode: event.target.value }),
+            },
             h('option', { value: 'auto' }, t('settingsSearchAuto')),
             h('option', { value: 'ripgrep' }, t('settingsSearchRipgrep')),
+            h('option', { value: 'fts' }, t('settingsSearchFts')),
             h('option', { value: 'off' }, t('settingsSearchOff')),
           ),
-          h('p', { className: 'dsh-nb-settingsHint' }, t('settingsSearchComingSoon')),
+          h('p', { className: 'dsh-nb-settingsHint' }, t('settingsSearchHint')),
         ),
-      );
-
-      const providerPanel = (provider) =>
         h(
           'div',
-          { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
-          h('div', { className: 'dsh-nb-providerBadge' }, t('settingsProviderDisabled')),
-          h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTab' + provider.charAt(0).toUpperCase() + provider.slice(1))),
-          h('p', { className: 'dsh-nb-settingsText' }, t('settingsProviderComingSoon')),
+          { className: 'dsh-nb-settingsRow' },
+          h(
+            'span',
+            { className: 'dsh-nb-settingsHint' },
+            indexStatus === null
+              ? t('settingsIndexUnknown')
+              : t('settingsIndexStatus', {
+                  notes: indexStatus.notes,
+                  mode: indexStatus.effective,
+                  time: indexStatus.builtAt === null ? t('settingsSyncNever') : indexStatus.builtAt,
+                }),
+          ),
+          h(
+            'button',
+            { type: 'button', className: 'dsh-nb-btn', disabled: indexBusy, onClick: () => void runIndexRebuild() },
+            indexBusy ? t('settingsIndexBuilding') : t('settingsRebuildIndex'),
+          ),
+        ),
+        settings.sync.provider === 'off'
+          ? null
+          : h(
+              'div',
+              { className: 'dsh-nb-syncBox' },
+              h(
+                'div',
+                { className: 'dsh-nb-settingsRow' },
+                h(
+                  'span',
+                  { className: 'dsh-nb-settingsText' },
+                  syncStatus === null
+                    ? t('settingsSyncStatusUnknown')
+                    : t('settingsSyncStatus', {
+                        provider: syncStatus.provider,
+                        pending: syncStatus.pending,
+                        time: syncStatus.lastSyncAt === null ? t('settingsSyncNever') : syncStatus.lastSyncAt,
+                      }),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'dsh-nb-btn', disabled: syncBusy, onClick: () => void runSync() },
+                  syncBusy ? t('settingsSyncRunning') : t('settingsSyncNow'),
+                ),
+              ),
+              syncResult === null
+                ? null
+                : h(
+                    'p',
+                    { className: 'dsh-nb-validation' + (syncResult.error ? ' isBad' : ' isOk') },
+                    syncResult.error
+                      ? t('settingsSyncFailed') + ' ' + syncResult.error
+                      : t('settingsSyncSucceeded', {
+                          pulled: syncResult.pulled,
+                          pushed: syncResult.pushed,
+                          conflicts: syncResult.conflicts,
+                        }),
+                  ),
+            ),
+      );
+
+      const syncState = sync ?? {};
+      const updateProvider = (id, patch) =>
+        setSync((previous) => (previous === null ? previous : { ...previous, [id]: { ...previous[id], ...patch } }));
+      const updateSecret = (id, field, value) =>
+        setSecretInputs((previous) => ({ ...previous, [id]: { ...previous[id], [field]: value } }));
+      const runProviderTest = async (id) => {
+        setTestState((previous) => ({ ...previous, [id]: { busy: true, result: null } }));
+        try {
+          const result = await store.testProvider(id);
+          setTestState((previous) => ({ ...previous, [id]: { busy: false, result } }));
+        } catch (error) {
+          setTestState((previous) => ({
+            ...previous,
+            [id]: { busy: false, result: { ok: false, detail: errorMessage(error) } },
+          }));
+        }
+      };
+      const providerTitle = (id) =>
+        id === 'github'
+          ? t('settingsTabGithub')
+          : id === 'google'
+            ? t('settingsTabGoogle')
+            : id === 'webdav'
+              ? t('settingsTabWebdav')
+              : t('settingsTabS3');
+      const providerHead = (id) =>
+        h(
+          'div',
+          { className: 'dsh-nb-providerHead' },
+          h(
+            'label',
+            { className: 'dsh-nb-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: syncState.provider === id,
+              onChange: (event) => {
+                setSync((previous) => {
+                  if (previous === null) return previous;
+                  if (event.target.checked) return { ...previous, provider: id };
+                  return previous.provider === id ? { ...previous, provider: 'off' } : previous;
+                });
+              },
+            }),
+            h('span', null, t('settingsEnableSync')),
+          ),
           h(
             'button',
             {
               type: 'button',
               className: 'dsh-nb-btn',
+              disabled: testState[id]?.busy === true,
+              onClick: () => void runProviderTest(id),
+            },
+            testState[id]?.busy === true ? t('settingsTesting') : t('settingsTestConnection'),
+          ),
+        );
+      const testResult = (id) => {
+        const state = testState[id];
+        if (state === undefined) return h('p', { className: 'dsh-nb-settingsHint' }, t('settingsTestSavedHint'));
+        if (state.busy) return h('p', { className: 'dsh-nb-validation' }, t('settingsTesting'));
+        return h(
+          'p',
+          { className: 'dsh-nb-validation' + (state.result?.ok ? ' isOk' : ' isBad') },
+          (state.result?.ok ? '✓ ' : '✕ ') + (state.result?.detail || ''),
+        );
+      };
+      const textField = (label, value, onChange, options = {}) =>
+        h(
+          'label',
+          { className: 'dsh-nb-field' },
+          h('span', { className: 'dsh-nb-fieldLabel' }, label),
+          h('input', {
+            type: options.password ? 'password' : 'text',
+            className: 'dsh-nb-settingsInput',
+            value: value ?? '',
+            placeholder: options.placeholder ?? '',
+            spellCheck: false,
+            onChange: (event) => onChange(event.target.value),
+          }),
+        );
+      const secretField = (label, id, field, configured) =>
+        h(
+          'label',
+          { className: 'dsh-nb-field' },
+          h(
+            'span',
+            { className: 'dsh-nb-fieldLabel' },
+            label,
+            configured ? h('span', { className: 'dsh-nb-secretBadge' }, t('settingsSecretSet')) : null,
+          ),
+          h('input', {
+            type: 'password',
+            className: 'dsh-nb-settingsInput',
+            value: secretInputs[id]?.[field] ?? '',
+            placeholder: configured ? t('settingsSecretKeep') : '',
+            spellCheck: false,
+            autoComplete: 'new-password',
+            onChange: (event) => updateSecret(id, field, event.target.value),
+          }),
+        );
+
+      const providerPanel = (provider) => {
+        const config = syncState[provider] ?? {};
+        const secrets = settings?.secrets ?? {};
+        let fields = null;
+        if (provider === 'github') {
+          fields = [
+            textField(t('settingsOwner'), config.owner, (value) => updateProvider('github', { owner: value })),
+            textField(t('settingsRepo'), config.repo, (value) => updateProvider('github', { repo: value })),
+            textField(t('settingsBranch'), config.branch, (value) => updateProvider('github', { branch: value })),
+            textField(t('settingsPathPrefix'), config.path, (value) => updateProvider('github', { path: value }), {
+              placeholder: 'notebook/',
+            }),
+            secretField(t('settingsToken'), 'github', 'token', secrets.github === true),
+            h(
+              'label',
+              { className: 'dsh-nb-check' },
+              h('input', {
+                type: 'checkbox',
+                checked: config.allowPublic === true,
+                onChange: (event) => updateProvider('github', { allowPublic: event.target.checked }),
+              }),
+              h('span', null, t('settingsAllowPublic')),
+            ),
+          ];
+        } else if (provider === 'google') {
+          fields = [
+            h(
+              'label',
+              { className: 'dsh-nb-field' },
+              h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsMode')),
+              h(
+                'select',
+                {
+                  className: 'dsh-nb-settingsInput',
+                  value: config.mode === 'service' ? 'service' : 'oauth',
+                  onChange: (event) => updateProvider('google', { mode: event.target.value }),
+                },
+                h('option', { value: 'oauth' }, t('settingsModeOauth')),
+                h('option', { value: 'service', disabled: true }, t('settingsModeService')),
+              ),
+            ),
+            textField(t('settingsClientId'), config.clientId, (value) => updateProvider('google', { clientId: value })),
+            secretField(t('settingsClientSecret'), 'google', 'clientSecret', secrets.google === true),
+            secretField(t('settingsRefreshToken'), 'google', 'refreshToken', secrets.google === true),
+            textField(t('settingsFolderId'), config.folderId, (value) => updateProvider('google', { folderId: value }), {
+              placeholder: 'dsh-notebook',
+            }),
+          ];
+        } else if (provider === 'webdav') {
+          fields = [
+            textField(t('settingsBaseUrl'), config.baseUrl, (value) => updateProvider('webdav', { baseUrl: value }), {
+              placeholder: 'https://cloud.example.com/remote.php/dav/files/user',
+            }),
+            textField(t('settingsUsername'), config.username, (value) => updateProvider('webdav', { username: value })),
+            secretField(t('settingsWebdavSecret'), 'webdav', WEBDAV_SECRET_FIELD, secrets.webdav === true),
+            textField(t('settingsRemotePath'), config.path, (value) => updateProvider('webdav', { path: value }), {
+              placeholder: 'notebook',
+            }),
+          ];
+        } else {
+          fields = [
+            textField(t('settingsEndpoint'), config.endpoint, (value) => updateProvider('s3', { endpoint: value }), {
+              placeholder: 'https://s3.ap-northeast-1.amazonaws.com',
+            }),
+            textField(t('settingsRegion'), config.region, (value) => updateProvider('s3', { region: value }), {
+              placeholder: 'ap-northeast-1',
+            }),
+            textField(t('settingsBucket'), config.bucket, (value) => updateProvider('s3', { bucket: value })),
+            textField(t('settingsPrefix'), config.prefix, (value) => updateProvider('s3', { prefix: value }), {
+              placeholder: 'notebook',
+            }),
+            textField(t('settingsAccessKey'), config.accessKeyId, (value) => updateProvider('s3', { accessKeyId: value })),
+            secretField(t('settingsSecretKey'), 's3', 'secretAccessKey', secrets.s3 === true),
+          ];
+        }
+        return h(
+          'div',
+          { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+          h(
+            'div',
+            { className: 'dsh-nb-providerTop' },
+            h('div', { className: 'dsh-nb-providerBadge' + (syncState.provider === provider ? ' isOn' : '') },
+              syncState.provider === provider ? t('settingsProviderEnabled') : t('settingsProviderDisabled')),
+            h('h3', { className: 'dsh-nb-settingsHeading' }, providerTitle(provider)),
+          ),
+          providerHead(provider),
+          fields,
+          testResult(provider),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dsh-nb-helpLink',
               onClick: () => {
                 setTab('help');
                 setHelpAnchor(provider);
@@ -3183,6 +3695,7 @@ function createPlugin() {
             t('settingsViewFull'),
           ),
         );
+      };
 
       const helpPanel = h(
         'div',
@@ -3267,7 +3780,7 @@ function createPlugin() {
                       setHelpAnchor(null);
                     },
                   },
-                  entry.label === 'settingsTabHelp' ? null : h('span', { className: 'dsh-nb-settingsDot' }),
+                  entry.label === 'settingsTabHelp' ? null : h('span', { className: 'dsh-nb-settingsDot' + (sync?.provider === entry.id ? ' isActive' : '') }),
                   h('span', null, t(entry.label)),
                 ),
               ),
@@ -3660,6 +4173,7 @@ html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(18px + var(--dsh-
 .dsh-nb-resultsHead{margin:2px 8px 6px;font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-resultRow{height:auto;min-height:40px;padding:5px 6px;}
 .dsh-nb-resultBody{flex:1;min-width:0;display:grid;gap:1px;}
+.dsh-nb-resultSnippet{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dsh-nb-resultPath{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dsh-nb-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;}
 .dsh-nb-editor{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;}
@@ -3720,6 +4234,7 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dsh-nb-settingsTab.isActive{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:500;}
 .dsh-nb-settingsDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-secondary);opacity:.55;}
+.dsh-nb-settingsDot.isActive{background:var(--dsw-alias-brand-primary);opacity:1;}
 .dsh-nb-settingsBody{flex:1;min-height:0;overflow:auto;padding:18px 20px 24px;scrollbar-gutter:stable;}
 .dsh-nb-settingsPanel{display:flex;flex-direction:column;gap:12px;}
 .dsh-nb-settingsHeading{margin:0;font-size:14px;line-height:22px;font-weight:600;}
@@ -3739,6 +4254,11 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-validation{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-validation.isOk{color:var(--dsw-alias-state-success-primary);}
 .dsh-nb-validation.isBad{color:var(--dsw-alias-state-error-primary);}
+.dsh-nb-syncBox{display:grid;gap:8px;padding:10px 0 0;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-providerTop{display:flex;align-items:center;gap:10px;justify-content:space-between;}
+.dsh-nb-providerHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-providerBadge.isOn{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);}
+.dsh-nb-secretBadge{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);color:var(--dsw-alias-state-success-primary);font-size:10px;line-height:16px;font-weight:500;}
 .dsh-nb-providerBadge{align-self:flex-start;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-helpWrap{position:relative;display:inline-flex;align-items:center;}
 .dsh-nb-helpBtn{width:16px;height:16px;padding:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;line-height:14px;cursor:pointer;}

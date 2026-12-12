@@ -7,6 +7,9 @@
 | `node build.mjs`（repo 根目錄） | 用 esbuild 把 `src/notebook.js` 與 TipTap／ProseMirror 打包成 `lib/client.js`（React、react-dom 保持 external，由頁面模組表提供） |
 | `node tools/verify-bundle.mjs` | 檢查 manifest、patch、三語 locale、icon、bundle 註冊與外部相依 |
 | `node tools/check-host.mjs` | 用 Node 內建模組測試 Host 檔案層、設定、路徑安全、衝突與 RPC dispatch（暫存目錄） |
+| `node tools/check-sync.mjs` | 用記憶體 provider 測試同步核心：push／pull、衝突副本、刪除、state 權限 |
+| `node tools/check-providers.mjs` | 用本機 mock server 測試 GitHub／Google Drive／WebDAV／S3 的協定呼叫 |
+| `node tools/check-search.mjs` | 測試 SQLite FTS 建立／增量／損壞退回、CJK 與 ripgrep |
 | `node tools/check-client.mjs` | 在 VM 樁環境實際載入 `lib/client.js` 並呼叫 `apply(ctx)`，用假的 `/notebook` RPC 驗證遠端 store、首次種子、UI 設定持久化與兩個 slot |
 | `node tools/check-pack.mjs` | 用 `npm pack --dry-run` 檢查打包內容正好是執行期檔案，工具與 lockfile 不會混入 |
 | `node tools/release.mjs --dry-run` / `--check` | 版本與 tag 對應；`--check` 供 CI 在 tag push 時使用 |
@@ -19,6 +22,9 @@ pnpm install          # 只裝建置用的 devDependencies
 node build.mjs
 node tools/verify-bundle.mjs
 node tools/check-host.mjs
+node tools/check-sync.mjs
+node tools/check-providers.mjs
+node tools/check-search.mjs
 node tools/check-client.mjs
 node tools/check-pack.mjs
 ```

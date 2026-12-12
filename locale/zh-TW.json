@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "筆記本",
-    "description": "檔案化的 Markdown 筆記本：筆記是資料夾中的 .md 檔，使用 TipTap 所見即所得編輯器。可從「儲存設定」選擇根目錄、驗證可寫性與遷移舊的 localStorage 筆記；雲端同步與搜尋索引會在後續里程碑加入。"
+    "description": "檔案化的 Markdown 筆記本：筆記是資料夾中的 .md 檔，使用 TipTap 所見即所得編輯器。可從「儲存設定」選擇根目錄，並選擇以 GitHub、Google 雲盤、WebDAV 或 S3 相容儲存同步；搜尋使用 ripgrep，大型筆記本可建立可重建的 SQLite FTS 索引。1.3.0 尚未發版。"
   }
 }

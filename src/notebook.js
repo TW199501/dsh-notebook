@@ -2546,6 +2546,47 @@ function createPlugin() {
       );
     }
 
+    /**
+     * Heuristic for pasted text that is source code (YAML/JSON/etc.) rather
+     * than prose Markdown. Multi-line, code-dominant blobs are wrapped in a
+     * fenced code block so `#` comments, `- ` bullets and `${{ }}` do not get
+     * parsed as headings, lists and inline markup.
+     */
+    function looksLikeCode(text) {
+      if (typeof text !== 'string' || text.trim() === '') return false;
+      const lines = text.split('\n').filter((line) => line.trim() !== '');
+      if (lines.length < 2) return false;
+      let code = 0;
+      let prose = 0;
+      let sawBlockScalar = false;
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (/^[-\w."'<>/]+\s*:\s*\|$/.test(line)) { sawBlockScalar = true; code += 4; } // YAML `key: |`
+        else if (/^[-\w."'<>/]+\s*:\s*$/.test(line)) code += 2;                          // YAML `key:`
+        else if (/^[-\w."'<>/]+\s*:\s+/.test(line)) code += 2;                           // YAML `key: value`
+        if (/^[{}[\]]/.test(line)) code += 1;                                              // JSON braces/brackets
+        if (/[;{}]$/.test(line)) code += 1;                                                 // statement/brace at EOL
+        if (/\$\{\{/.test(line) || /^\s*-\s+uses?\s*:/.test(line)) code += 3;          // GH Actions expressions / step list
+        if (/^(import|export|from|const|let|var|function|def|class|return|if|for|while|switch|case|public|private|static|package|require|use)\b/.test(line)) code += 2;
+        if (/^#{1,6}\s+\w/.test(line)) prose += 2;                                        // Markdown heading
+        if (/^\d{1,9}[.)]\s+/.test(line)) prose += 1;                                      // ordered list
+      }
+      if (sawBlockScalar) code += 6;                                                         // block scalar is strong YAML
+      return code > prose;
+    }
+
+    /** Best-effort language hint for the pasted code fence. */
+    function guessCodeLanguage(text) {
+      const first = text.split('\n').find((line) => line.trim() !== '') || '';
+      if (/^---\s*$/.test(first) || /^[-\w."'<>/]+\s*:\s/.test(first)) return 'yaml';
+      if (first.startsWith('{') || first.startsWith('[')) return 'json';
+      if (/^\s*(import|export|from)\b/.test(first)) return 'ts';
+      if (/^\s*(const|let|var|function|class)\b/.test(first) || /=>/.test(first)) return 'js';
+      if (/^\s*(def|class)\b/.test(first) || /^import\s+\w+\s*$/.test(first)) return 'python';
+      if (/^\s*(package|use|require)\b/.test(first)) return 'sh';
+      return '';
+    }
+
     function EditorTool(props) {
       const { label, icon, glyph, active, disabled, onClick } = props;
       return h(
@@ -2672,11 +2713,26 @@ function createPlugin() {
           handlePaste: (view, event) => {
             const clipboard = event.clipboardData;
             if (clipboard === null) return false;
-            const html = clipboard.getData('text/html');
             const text = clipboard.getData('text/plain');
-            if (html !== '' || !looksLikeMarkdown(text)) return false;
             const instance = editorRef.current;
             if (instance === null) return false;
+
+            // Code pastes (YAML/JSON/…), rich or plain, become a fenced code
+            // block instead of being parsed as Markdown headings/lists.
+            if (looksLikeCode(text)) {
+              event.preventDefault();
+              const language = guessCodeLanguage(text);
+              const fence = '```' + language;
+              const safe = text.includes('\n```') ? '````' : fence;
+              window.setTimeout(() => {
+                if (instance.isDestroyed) return;
+                instance.commands.insertContent(safe + '\n' + text + '\n' + safe + '\n', { contentType: 'markdown' });
+              }, 0);
+              return true;
+            }
+
+            const html = clipboard.getData('text/html');
+            if (html !== '' || !looksLikeMarkdown(text)) return false;
             event.preventDefault();
             window.setTimeout(() => {
               if (instance.isDestroyed) return;

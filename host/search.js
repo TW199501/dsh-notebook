@@ -252,8 +252,14 @@ export class SearchManager {
         this.lastError = error instanceof Error ? error.message : String(error);
       }
     }
-    const rg = await this.searchRipgrep(text, max, start);
-    return rg;
+    try {
+      return await this.searchRipgrep(text, max, start);
+    } catch (error) {
+      if (error instanceof NotebookError && String(error.message).includes('ripgrep is unavailable')) {
+        return this.searchScan(text, max, start);
+      }
+      throw error;
+    }
   }
 
   async searchFts(query, limit, offset) {
@@ -282,6 +288,26 @@ export class SearchManager {
     } finally {
       db.close();
     }
+  }
+
+  async searchScan(query, limit, offset) {
+    const files = await this.noteFiles();
+    const hits = [];
+    for (const relative of files) {
+      let content;
+      try {
+        content = await fs.readFile(path.join(this.root, ...relative.split('/')), 'utf8');
+      } catch {
+        continue;
+      }
+      const index = content.indexOf(query);
+      if (index === -1) continue;
+      const start = Math.max(0, content.lastIndexOf('\n', index) + 1);
+      const end = content.indexOf('\n', index);
+      const snippet = content.slice(start, end === -1 ? Math.min(content.length, start + 200) : end).trim();
+      hits.push({ path: relative, title: noteTitle(relative), snippet });
+    }
+    return { hits: hits.slice(offset, offset + limit), total: hits.length, mode: 'scan' };
   }
 
   searchRipgrep(query, limit, offset) {

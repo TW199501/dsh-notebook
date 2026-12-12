@@ -47,13 +47,13 @@ try {
 
   settings.state.search.mode = 'auto';
   result = await manager.search('hello');
-  assert.equal(result.mode, 'ripgrep');
+  assert.ok(result.mode === 'ripgrep' || result.mode === 'scan');
 
   settings.state.search.mode = 'fts';
   const indexPath = path.join(root, '.index', 'search.sqlite');
   await fs.truncate(indexPath, 0);
   result = await manager.search('hello');
-  assert.equal(result.mode, 'ripgrep', 'corrupt index falls back to ripgrep');
+  assert.ok(result.mode === 'ripgrep' || result.mode === 'scan', 'corrupt index falls back to a scan');
 
   await manager.rebuild();
   await waitBuilt();

@@ -799,6 +799,7 @@ function createPlugin() {
       let pollTimer = null;
       let pollBusy = false;
       let seedText = null;
+      let initialSeed = null;
       let loadToken = 0;
       let initialized = false;
 
@@ -1267,6 +1268,7 @@ function createPlugin() {
 
       async function init(seed) {
         if (initialized) return;
+        if (seed !== undefined && seed !== null) initialSeed = seed;
         initialized = true;
         loadUi();
         try {
@@ -1288,7 +1290,7 @@ function createPlugin() {
 
       async function retryInit() {
         initialized = false;
-        await init(seedText ? { noteTitle: seedText.welcomeTitle, content: seedText.welcomeContent } : null);
+        await init(initialSeed);
       }
 
       function startPolling() {

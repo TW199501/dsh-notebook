@@ -57,8 +57,12 @@ function createPlugin() {
       storageUnavailable: 'File storage is unavailable',
       storageUnavailableHint: 'The notebook could not reach its folder. Retry, or check the storage settings.',
       retry: 'Retry',
+      conflictTitle: 'This note changed on disk.',
+      conflictKeepLocal: 'Keep mine',
+      conflictUseDisk: 'Use disk version',
       settingsOpen: 'Storage settings',
       settingsTitle: 'Storage settings',
+      settingsClose: 'Close',
       settingsSubtitle: 'Choose where notes are stored and how they sync.',
       settingsTabLocal: 'Local',
       settingsTabGoogle: 'Google Drive',
@@ -264,8 +268,12 @@ function createPlugin() {
       storageUnavailable: '文件存储不可用',
       storageUnavailableHint: '笔记本无法连接到数据夹。请重试，或检查存储设置。',
       retry: '重试',
+      conflictTitle: '此笔记已在磁盘上被变更。',
+      conflictKeepLocal: '保留我的',
+      conflictUseDisk: '使用磁盘版本',
       settingsOpen: '存储设置',
       settingsTitle: '存储设置',
+      settingsClose: '关闭',
       settingsSubtitle: '选择笔记的存放位置与同步方式。',
       settingsTabLocal: '本地',
       settingsTabGoogle: 'Google 云盘',
@@ -471,8 +479,12 @@ function createPlugin() {
       storageUnavailable: '檔案儲存不可用',
       storageUnavailableHint: '筆記本無法連線到資料夾。請重試，或檢查儲存設定。',
       retry: '重試',
+      conflictTitle: '此筆記已在磁碟上被變更。',
+      conflictKeepLocal: '保留我的',
+      conflictUseDisk: '使用磁碟版本',
       settingsOpen: '儲存設定',
       settingsTitle: '儲存設定',
+      settingsClose: '關閉',
       settingsSubtitle: '選擇筆記的存放位置與同步方式。',
       settingsTabLocal: '本地',
       settingsTabGoogle: 'Google 雲盤',
@@ -924,6 +936,7 @@ function createPlugin() {
         searchQuery: '',
         searchBusy: false,
         searchError: null,
+        conflict: null,
       };
       const listeners = new Set();
       let disposed = false;
@@ -1030,6 +1043,7 @@ function createPlugin() {
             bytes: entry.bytes,
             content: old ? old.content : undefined,
             version: old ? old.version : undefined,
+            revision: old ? old.revision : 0,
           };
         });
         return { folders, notes };
@@ -1094,7 +1108,7 @@ function createPlugin() {
         }, SAVE_DELAY);
       }
 
-      async function saveNote(noteId) {
+      async function saveNote(noteId, forceBaseVersion) {
         if (disposed) return true;
         const note = noteById(noteId);
         if (note === null || note.content === undefined) return true;
@@ -1104,7 +1118,7 @@ function createPlugin() {
           const result = await rpc.call('note.write', {
             path: noteId,
             content,
-            baseVersion: note.version,
+            baseVersion: forceBaseVersion === undefined ? note.version : forceBaseVersion,
           });
           const current = noteById(noteId);
           const stillDirty = current !== null && current.content !== content;
@@ -1127,12 +1141,48 @@ function createPlugin() {
           return true;
         } catch (error) {
           if (error?.code === 'notebook/conflict') {
-            setState({ saving: false, dirty: true, saveError: 'conflict' });
+            setState({
+              saving: false,
+              dirty: true,
+              saveError: 'conflict',
+              conflict: {
+                noteId,
+                diskContent: typeof error?.details?.content === 'string' ? error.details.content : note.content,
+                diskVersion: typeof error?.details?.version === 'string' ? error.details.version : note.version,
+              },
+            });
           } else {
             setState({ saving: false, dirty: true, saveError: errorMessage(error) });
           }
           return false;
         }
+      }
+
+      async function resolveConflictKeepLocal(noteId) {
+        const current = state.conflict;
+        if (current === null || current.noteId !== noteId) return;
+        setState({ conflict: null, saveError: null });
+        await saveNote(noteId, current.diskVersion);
+      }
+
+      function resolveConflictUseDisk(noteId) {
+        const current = state.conflict;
+        if (current === null || current.noteId !== noteId) return;
+        setState({
+          conflict: null,
+          saveError: null,
+          dirty: false,
+          notes: state.notes.map((candidate) =>
+            candidate.id === noteId
+              ? Object.assign({}, candidate, {
+                  content: current.diskContent,
+                  version: current.diskVersion,
+                  updatedAt: Date.now(),
+                  revision: (candidate.revision || 0) + 1,
+                })
+              : candidate,
+          ),
+        });
       }
 
       async function flush() {
@@ -1387,12 +1437,34 @@ function createPlugin() {
         persistUi();
       }
 
+      function sanitizeLegacyName(input, fallback) {
+        let title = String(input ?? '').trim();
+        title = title.replace(/[/\\:*?"<>|\u0000-\u001f\u007f]/g, '-');
+        title = title.replace(/\s+/g, ' ').trim();
+        title = title.replace(/^\.+/, '').trim();
+        title = title.slice(0, 120).trim();
+        return title === '' ? fallback : title;
+      }
+
       async function migrateLegacy(raw) {
         if (safeStorageGet(MIGRATED_KEY) !== null) return false;
         const data = normalizeData(raw);
         if (data.folders.length === 0 && data.notes.length === 0) {
           safeStorageSet(MIGRATED_KEY, JSON.stringify({ at: Date.now(), count: 0 }));
           return false;
+        }
+        // Make migration idempotent: reuse folders/notes that already exist on
+        // disk so a retry after a partial failure never duplicates them.
+        const tree = await rpc.call('tree', {});
+        const folderByParentName = new Map();
+        for (const folder of Array.isArray(tree?.folders) ? tree.folders : []) {
+          const parent = folder.path.includes('/') ? folder.path.slice(0, folder.path.lastIndexOf('/')) : '';
+          const name = folder.path.slice(folder.path.lastIndexOf('/') + 1);
+          folderByParentName.set(parent + '\u0000' + name.toLowerCase(), folder.path);
+        }
+        const noteByFolderTitle = new Map();
+        for (const note of Array.isArray(tree?.notes) ? tree.notes : []) {
+          noteByFolderTitle.set((note.folder ?? '') + '\u0000' + note.title.toLowerCase(), note.path);
         }
         const pathByFolder = new Map([[null, '']]);
         const pending = data.folders.filter((folder) => folder.parentId === null);
@@ -1401,21 +1473,32 @@ function createPlugin() {
           const folder = pending.shift();
           remaining.delete(folder.id);
           const parentPath = pathByFolder.get(folder.parentId) ?? '';
-          const result = await rpc.call('folder.create', {
-            parent: parentPath === '' ? null : parentPath,
-            name: folder.name,
-          });
-          pathByFolder.set(folder.id, result.path);
+          const name = sanitizeLegacyName(folder.name, t('untitledFolder'));
+          const existing = folderByParentName.get(parentPath + '\u0000' + name.toLowerCase());
+          if (existing !== undefined) {
+            pathByFolder.set(folder.id, existing);
+          } else {
+            const result = await rpc.call('folder.create', {
+              parent: parentPath === '' ? null : parentPath,
+              name: folder.name,
+            });
+            pathByFolder.set(folder.id, result.path);
+            folderByParentName.set(result.path.slice(0, result.path.lastIndexOf('/')) + '\u0000' + result.path.slice(result.path.lastIndexOf('/') + 1).toLowerCase(), result.path);
+          }
           for (const candidate of data.folders) {
             if (candidate.parentId === folder.id && remaining.has(candidate.id)) pending.push(candidate);
           }
         }
         for (const note of data.notes) {
           const folderPath = note.folderId === null ? '' : pathByFolder.get(note.folderId) ?? '';
+          const title = sanitizeLegacyName(note.title || '', t('untitledNote'));
+          const existingNote = noteByFolderTitle.get(folderPath + '\u0000' + title.toLowerCase());
+          if (existingNote !== undefined) continue;
           const created = await rpc.call('note.create', {
             folder: folderPath === '' ? null : folderPath,
             title: note.title || t('untitledNote'),
           });
+          noteByFolderTitle.set(folderPath + '\u0000' + created.path.slice(created.path.lastIndexOf('/') + 1).replace(/\.md$/i, '').toLowerCase(), created.path);
           if (note.content !== '') {
             await rpc.call('note.write', { path: created.path, content: note.content, baseVersion: created.version });
           }
@@ -1547,6 +1630,8 @@ function createPlugin() {
         setTreeWidth,
         flush,
         reloadActiveNote: () => (state.activeNoteId === null ? Promise.resolve() : loadNote(state.activeNoteId)),
+        resolveConflictKeepLocal,
+        resolveConflictUseDisk,
         readSettings: () => rpc.call('settings.read', {}),
         writeSettings: (payload) => rpc.call('settings.write', payload),
         testProvider: (provider) => rpc.call('settings.test', { provider }),
@@ -2882,6 +2967,15 @@ function createPlugin() {
               })
             : null,
         ),
+        state.conflict !== null && state.conflict.noteId === note.id
+          ? h(
+              'div',
+              { className: 'dsh-nb-conflict', role: 'alert' },
+              h('span', null, t('conflictTitle')),
+              h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => void store.resolveConflictKeepLocal(note.id) }, t('conflictKeepLocal')),
+              h('button', { type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', onClick: () => store.resolveConflictUseDisk(note.id) }, t('conflictUseDisk')),
+            )
+          : null,
         h(
           'footer',
           { className: 'dsh-nb-status' },
@@ -3309,8 +3403,10 @@ function createPlugin() {
         }
       };
 
-      const helpButton = (id, title, text, anchor) =>
-        h(
+      const helpButton = (id, title, text, anchor) => {
+        const helpId = 'dsh-nb-help-pop-' + id;
+        const open = helpField?.id === id;
+        return h(
           'span',
           { className: 'dsh-nb-helpWrap', key: 'help-' + id },
           h(
@@ -3319,15 +3415,17 @@ function createPlugin() {
               type: 'button',
               className: 'dsh-nb-helpBtn',
               'aria-label': title,
-              'aria-expanded': helpField?.id === id,
-              onClick: () => setHelpField(helpField?.id === id ? null : { id, title, text, anchor }),
+              'aria-expanded': open,
+              'aria-controls': helpId,
+              'aria-describedby': open ? helpId : undefined,
+              onClick: () => setHelpField(open ? null : { id, title, text, anchor }),
             },
             '?',
           ),
-          helpField?.id === id
+          open
             ? h(
                 'div',
-                { className: 'dsh-nb-helpPop', role: 'tooltip' },
+                { id: helpId, className: 'dsh-nb-helpPop', role: 'tooltip' },
                 h('strong', null, title),
                 h('p', null, text),
                 h(
@@ -3346,6 +3444,7 @@ function createPlugin() {
               )
             : null,
         );
+      };
 
       const fieldLabel = (label, help) =>
         h('div', { className: 'dsh-nb-fieldLabel' }, h('span', null, label), help || null);
@@ -3361,7 +3460,7 @@ function createPlugin() {
 
       const localPanel = settings === null ? null : h(
         'div',
-        { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+        { className: 'dsh-nb-settingsPanel' },
         h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTabLocal')),
         h('p', { className: 'dsh-nb-settingsText' }, t('settingsCurrentRoot', { dir: settings?.local?.dir || '' })),
         h(
@@ -3405,11 +3504,15 @@ function createPlugin() {
           h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => void runValidate(), disabled: validationBusy }, validationBusy ? t('settingsValidating') : t('settingsValidate')),
           h(
             'span',
-            { className: 'dsh-nb-validation' + (validation?.ok ? ' isOk' : validation === null ? '' : ' isBad') },
+            {
+              className: 'dsh-nb-validation' + (validation?.ok ? ' isOk' : validation === null ? '' : ' isBad'),
+              role: 'status',
+              'aria-live': 'polite',
+            },
             validationText,
           ),
         ),
-        h('p', { className: 'dsh-nb-settingsText' }, effectiveDir === '' ? '' : effectiveDir),
+        effectiveDir === '' ? null : h('p', { className: 'dsh-nb-settingsText' }, effectiveDir),
         h('div', { className: 'dsh-nb-settingsDivider' }),
         h(
           'div',
@@ -3442,7 +3545,7 @@ function createPlugin() {
               ? t('settingsIndexUnknown')
               : t('settingsIndexStatus', {
                   notes: indexStatus.notes,
-                  mode: indexStatus.effective,
+                  mode: indexStatus.mode,
                   time: indexStatus.builtAt === null ? t('settingsSyncNever') : indexStatus.builtAt,
                 }),
           ),
@@ -3538,6 +3641,21 @@ function createPlugin() {
             }),
             h('span', null, t('settingsEnableSync')),
           ),
+        );
+      const testResult = (id) => {
+        const state = testState[id];
+        if (state === undefined) return h('p', { className: 'dsh-nb-settingsHint' }, t('settingsTestSavedHint'));
+        if (state.busy) return null;
+        return h(
+          'p',
+          { className: 'dsh-nb-validation' + (state.result?.ok ? ' isOk' : ' isBad'), role: 'status', 'aria-live': 'polite' },
+          (state.result?.ok ? '✓ ' : '✕ ') + (state.result?.detail || ''),
+        );
+      };
+      const testRow = (id) =>
+        h(
+          'div',
+          { className: 'dsh-nb-testRow' },
           h(
             'button',
             {
@@ -3548,17 +3666,8 @@ function createPlugin() {
             },
             testState[id]?.busy === true ? t('settingsTesting') : t('settingsTestConnection'),
           ),
+          testResult(id),
         );
-      const testResult = (id) => {
-        const state = testState[id];
-        if (state === undefined) return h('p', { className: 'dsh-nb-settingsHint' }, t('settingsTestSavedHint'));
-        if (state.busy) return h('p', { className: 'dsh-nb-validation' }, t('settingsTesting'));
-        return h(
-          'p',
-          { className: 'dsh-nb-validation' + (state.result?.ok ? ' isOk' : ' isBad') },
-          (state.result?.ok ? '✓ ' : '✕ ') + (state.result?.detail || ''),
-        );
-      };
       const textField = (label, value, onChange, options = {}) =>
         h(
           'label',
@@ -3593,6 +3702,7 @@ function createPlugin() {
             onChange: (event) => updateSecret(id, field, event.target.value),
           }),
         );
+      const fieldGrid = (key, ...children) => h('div', { key, className: 'dsh-nb-fieldGrid' }, ...children);
 
       const providerPanel = (provider) => {
         const config = syncState[provider] ?? {};
@@ -3600,12 +3710,18 @@ function createPlugin() {
         let fields = null;
         if (provider === 'github') {
           fields = [
-            textField(t('settingsOwner'), config.owner, (value) => updateProvider('github', { owner: value })),
-            textField(t('settingsRepo'), config.repo, (value) => updateProvider('github', { repo: value })),
-            textField(t('settingsBranch'), config.branch, (value) => updateProvider('github', { branch: value })),
-            textField(t('settingsPathPrefix'), config.path, (value) => updateProvider('github', { path: value }), {
-              placeholder: 'notebook/',
-            }),
+            fieldGrid(
+              'github-identity',
+              textField(t('settingsOwner'), config.owner, (value) => updateProvider('github', { owner: value })),
+              textField(t('settingsRepo'), config.repo, (value) => updateProvider('github', { repo: value })),
+            ),
+            fieldGrid(
+              'github-location',
+              textField(t('settingsBranch'), config.branch, (value) => updateProvider('github', { branch: value })),
+              textField(t('settingsPathPrefix'), config.path, (value) => updateProvider('github', { path: value }), {
+                placeholder: 'notebook/',
+              }),
+            ),
             secretField(t('settingsToken'), 'github', 'token', secrets.github === true),
             h(
               'label',
@@ -3620,24 +3736,12 @@ function createPlugin() {
           ];
         } else if (provider === 'google') {
           fields = [
-            h(
-              'label',
-              { className: 'dsh-nb-field' },
-              h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsMode')),
-              h(
-                'select',
-                {
-                  className: 'dsh-nb-settingsInput',
-                  value: config.mode === 'service' ? 'service' : 'oauth',
-                  onChange: (event) => updateProvider('google', { mode: event.target.value }),
-                },
-                h('option', { value: 'oauth' }, t('settingsModeOauth')),
-                h('option', { value: 'service', disabled: true }, t('settingsModeService')),
-              ),
-            ),
             textField(t('settingsClientId'), config.clientId, (value) => updateProvider('google', { clientId: value })),
-            secretField(t('settingsClientSecret'), 'google', 'clientSecret', secrets.google === true),
-            secretField(t('settingsRefreshToken'), 'google', 'refreshToken', secrets.google === true),
+            fieldGrid(
+              'google-secrets',
+              secretField(t('settingsClientSecret'), 'google', 'clientSecret', secrets.google === true),
+              secretField(t('settingsRefreshToken'), 'google', 'refreshToken', secrets.google === true),
+            ),
             textField(t('settingsFolderId'), config.folderId, (value) => updateProvider('google', { folderId: value }), {
               placeholder: 'dsh-notebook',
             }),
@@ -3647,41 +3751,59 @@ function createPlugin() {
             textField(t('settingsBaseUrl'), config.baseUrl, (value) => updateProvider('webdav', { baseUrl: value }), {
               placeholder: 'https://cloud.example.com/remote.php/dav/files/user',
             }),
-            textField(t('settingsUsername'), config.username, (value) => updateProvider('webdav', { username: value })),
-            secretField(t('settingsWebdavSecret'), 'webdav', WEBDAV_SECRET_FIELD, secrets.webdav === true),
+            fieldGrid(
+              'webdav-auth',
+              textField(t('settingsUsername'), config.username, (value) => updateProvider('webdav', { username: value })),
+              secretField(t('settingsWebdavSecret'), 'webdav', WEBDAV_SECRET_FIELD, secrets.webdav === true),
+            ),
             textField(t('settingsRemotePath'), config.path, (value) => updateProvider('webdav', { path: value }), {
               placeholder: 'notebook',
             }),
           ];
         } else {
           fields = [
-            textField(t('settingsEndpoint'), config.endpoint, (value) => updateProvider('s3', { endpoint: value }), {
-              placeholder: 'https://s3.ap-northeast-1.amazonaws.com',
-            }),
-            textField(t('settingsRegion'), config.region, (value) => updateProvider('s3', { region: value }), {
-              placeholder: 'ap-northeast-1',
-            }),
-            textField(t('settingsBucket'), config.bucket, (value) => updateProvider('s3', { bucket: value })),
-            textField(t('settingsPrefix'), config.prefix, (value) => updateProvider('s3', { prefix: value }), {
-              placeholder: 'notebook',
-            }),
-            textField(t('settingsAccessKey'), config.accessKeyId, (value) => updateProvider('s3', { accessKeyId: value })),
-            secretField(t('settingsSecretKey'), 's3', 'secretAccessKey', secrets.s3 === true),
+            fieldGrid(
+              's3-endpoint',
+              textField(t('settingsEndpoint'), config.endpoint, (value) => updateProvider('s3', { endpoint: value }), {
+                placeholder: 'https://s3.ap-northeast-1.amazonaws.com',
+              }),
+              textField(t('settingsRegion'), config.region, (value) => updateProvider('s3', { region: value }), {
+                placeholder: 'ap-northeast-1',
+              }),
+            ),
+            fieldGrid(
+              's3-bucket',
+              textField(t('settingsBucket'), config.bucket, (value) => updateProvider('s3', { bucket: value })),
+              textField(t('settingsPrefix'), config.prefix, (value) => updateProvider('s3', { prefix: value }), {
+                placeholder: 'notebook',
+              }),
+            ),
+            fieldGrid(
+              's3-auth',
+              textField(t('settingsAccessKey'), config.accessKeyId, (value) => updateProvider('s3', { accessKeyId: value })),
+              secretField(t('settingsSecretKey'), 's3', 'secretAccessKey', secrets.s3 === true),
+            ),
           ];
         }
         return h(
           'div',
-          { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+          { className: 'dsh-nb-settingsPanel' },
           h(
             'div',
             { className: 'dsh-nb-providerTop' },
-            h('div', { className: 'dsh-nb-providerBadge' + (syncState.provider === provider ? ' isOn' : '') },
-              syncState.provider === provider ? t('settingsProviderEnabled') : t('settingsProviderDisabled')),
             h('h3', { className: 'dsh-nb-settingsHeading' }, providerTitle(provider)),
+            h(
+              'div',
+              { className: 'dsh-nb-providerBadge' + (syncState.provider === provider ? ' isOn' : '') },
+              syncState.provider === provider ? t('settingsProviderEnabled') : t('settingsProviderDisabled'),
+            ),
           ),
           providerHead(provider),
+          provider === 'google'
+            ? h('p', { className: 'dsh-nb-settingsHint' }, t('settingsMode') + ' · ' + t('settingsModeOauth'))
+            : null,
           fields,
-          testResult(provider),
+          testRow(provider),
           h(
             'button',
             {
@@ -3699,7 +3821,7 @@ function createPlugin() {
 
       const helpPanel = h(
         'div',
-        { className: 'dsh-nb-settingsPanel', role: 'tabpanel' },
+        { className: 'dsh-nb-settingsPanel' },
         h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTabHelp')),
         h('p', { className: 'dsh-nb-settingsText' }, t('settingsHelpIntro')),
         SETTINGS_HELP_SECTIONS.map((section) =>
@@ -3760,11 +3882,11 @@ function createPlugin() {
                 h('h2', { id: 'dsh-nb-settings-title', className: 'dsh-nb-settingsTitle' }, t('settingsTitle')),
                 h('p', { className: 'dsh-nb-settingsSubtitle' }, t('settingsSubtitle')),
               ),
-              h(IconButton, { label: t('cancel'), icon: 'close', size: 16, onClick: requestClose }),
+              h(IconButton, { label: t('settingsClose'), icon: 'close', size: 16, onClick: requestClose }),
             ),
             h(
               'div',
-              { className: 'dsh-nb-settingsTabs', role: 'tablist', 'aria-label': t('settingsTitle') },
+              { className: 'dsh-nb-settingsTabs', role: 'tablist', 'aria-label': t('settingsTitle'), 'aria-orientation': 'horizontal' },
               SETTINGS_TABS.map((entry) =>
                 h(
                   'button',
@@ -3772,7 +3894,9 @@ function createPlugin() {
                     key: entry.id,
                     type: 'button',
                     role: 'tab',
+                    id: 'dsh-nb-settings-tab-' + entry.id,
                     'aria-selected': tab === entry.id,
+                    'aria-controls': 'dsh-nb-settings-panel',
                     className: 'dsh-nb-settingsTab' + (tab === entry.id ? ' isActive' : ''),
                     onClick: () => {
                       setTab(entry.id);
@@ -3785,7 +3909,16 @@ function createPlugin() {
                 ),
               ),
             ),
-            h('div', { className: 'dsh-nb-settingsBody' }, panel),
+            h(
+              'div',
+              {
+                className: 'dsh-nb-settingsBody',
+                id: 'dsh-nb-settings-panel',
+                role: 'tabpanel',
+                'aria-labelledby': 'dsh-nb-settings-tab-' + tab,
+              },
+              panel,
+            ),
             h(
               'footer',
               { className: 'dsh-nb-settingsFooter' },
@@ -4082,7 +4215,7 @@ function createPlugin() {
                   onRetry: () => void store.reloadActiveNote(),
                 })
               : h(NoteEditor, {
-                key: activeNote.id,
+                key: activeNote.id + ':' + (activeNote.revision || 0),
                 note: activeNote,
                 store,
                 t,
@@ -4219,24 +4352,31 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-prose .ProseMirror-selectednode{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dsh-nb-sourceArea{flex:1;min-width:0;min-height:0;box-sizing:border-box;margin:0 20px 16px;resize:none;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:14px 16px;font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13.5px;line-height:1.7;outline:none;}
 .dsh-nb-field{display:grid;gap:5px;margin:12px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
-.dsh-nb-fieldInput{height:32px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none;}
-.dsh-nb-fieldInput:focus{border-color:var(--dsw-alias-brand-primary);}
+.dsh-nb-fieldInput{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;outline:none;}
+.dsh-nb-fieldInput:focus{border-color:var(--dsw-alias-state-business-primary);}
+.dsh-nb-fieldInput:focus-visible{outline-color:var(--dsw-alias-state-business-primary);}
+.dsh-nb-fieldInput::placeholder{color:var(--dsw-alias-label-dimmed);}
 .dsh-nb-editor:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;background:var(--dsw-alias-bg-base);}
 .dsh-nb-editor:fullscreen .dsh-nb-editorHead{padding-top:14px;}
 .dsh-nb-settingsOverlay{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,#000 32%,transparent);}
-.dsh-nb-settingsDialog{position:relative;display:flex;flex-direction:column;width:min(860px,92vw);height:min(640px,86vh);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px color-mix(in srgb,#000 28%,transparent);overflow:hidden;}
-.dsh-nb-settingsHeader{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px 12px;border-bottom:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-settingsDialog{position:relative;display:flex;flex-direction:column;width:min(960px,94vw);height:min(780px,92vh);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px color-mix(in srgb,#000 28%,transparent);overflow:hidden;}
+.dsh-nb-settingsHeader{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 24px 14px;border-bottom:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-settingsTitle{margin:0;font-size:16px;line-height:24px;font-weight:600;}
 .dsh-nb-settingsSubtitle{margin:3px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
-.dsh-nb-settingsTabs{flex:none;display:flex;gap:2px;padding:8px 12px;border-bottom:.5px solid var(--dsw-alias-border-l1);overflow-x:auto;scrollbar-width:none;}
+.dsh-nb-settingsTabs{flex:none;display:flex;gap:2px;padding:8px 16px;border-bottom:.5px solid var(--dsw-alias-border-l1);overflow-x:auto;scrollbar-width:none;}
 .dsh-nb-settingsTabs::-webkit-scrollbar{display:none;}
-.dsh-nb-settingsTab{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap;}
+.dsh-nb-settingsTab{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap;}
 .dsh-nb-settingsTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dsh-nb-settingsTab.isActive{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:500;}
 .dsh-nb-settingsDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-secondary);opacity:.55;}
 .dsh-nb-settingsDot.isActive{background:var(--dsw-alias-brand-primary);opacity:1;}
-.dsh-nb-settingsBody{flex:1;min-height:0;overflow:auto;padding:18px 20px 24px;scrollbar-gutter:stable;}
-.dsh-nb-settingsPanel{display:flex;flex-direction:column;gap:12px;}
+.dsh-nb-settingsBody{flex:1;min-height:0;overflow:auto;padding:20px 24px 28px;scrollbar-gutter:stable;}
+.dsh-nb-settingsPanel{display:flex;flex-direction:column;gap:12px;width:100%;max-width:720px;margin:0 auto;}
+.dsh-nb-fieldGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start;}
+.dsh-nb-fieldGrid>.dsh-nb-field{margin-top:0;min-width:0;}
+.dsh-nb-settingsPanel .dsh-nb-field{margin-top:0;}
+.dsh-nb-testRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.dsh-nb-testRow>.dsh-nb-settingsHint,.dsh-nb-testRow>.dsh-nb-validation{flex:1;min-width:220px;margin:0;}
 .dsh-nb-settingsHeading{margin:0;font-size:14px;line-height:22px;font-weight:600;}
 .dsh-nb-settingsText{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-settingsHint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
@@ -4244,12 +4384,15 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsDivider{height:.5px;background:var(--dsw-alias-border-l1);margin:4px 0;}
 .dsh-nb-settingsRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .dsh-nb-field{display:flex;flex-direction:column;gap:6px;}
-.dsh-nb-fieldLabel{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary);}
+.dsh-nb-fieldLabel{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-fieldRow{display:flex;align-items:center;gap:8px;}
-.dsh-nb-settingsInput{flex:1;min-width:0;box-sizing:border-box;height:32px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;outline:none;}
-.dsh-nb-settingsInput:focus{border-color:var(--dsw-alias-brand-primary);}
-.dsh-nb-settingsInput:disabled{opacity:.55;cursor:not-allowed;}
-.dsh-nb-check{display:inline-flex;align-items:center;gap:7px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);cursor:pointer;}
+.dsh-nb-settingsInput{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:32px;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;outline:none;}
+.dsh-nb-settingsInput:focus{border-color:var(--dsw-alias-state-business-primary);}
+.dsh-nb-settingsInput:focus-visible{outline-color:var(--dsw-alias-state-business-primary);}
+.dsh-nb-settingsInput::placeholder{color:var(--dsw-alias-label-dimmed);}
+.dsh-nb-settingsInput:disabled{opacity:.6;cursor:not-allowed;}
+select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
+.dsh-nb-check{display:inline-flex;align-items:center;gap:7px;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;}
 .dsh-nb-check input{accent-color:var(--dsw-alias-brand-primary);}
 .dsh-nb-validation{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-validation.isOk{color:var(--dsw-alias-state-success-primary);}
@@ -4259,7 +4402,7 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-providerHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-providerBadge.isOn{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);}
 .dsh-nb-secretBadge{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);color:var(--dsw-alias-state-success-primary);font-size:10px;line-height:16px;font-weight:500;}
-.dsh-nb-providerBadge{align-self:flex-start;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-providerBadge{align-self:center;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-helpWrap{position:relative;display:inline-flex;align-items:center;}
 .dsh-nb-helpBtn{width:16px;height:16px;padding:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;line-height:14px;cursor:pointer;}
 .dsh-nb-helpBtn:hover,.dsh-nb-helpBtn[aria-expanded='true']{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}
@@ -4269,7 +4412,7 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-helpSection{display:grid;gap:4px;padding:10px 0;border-top:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-helpHeading{margin:0;font-size:13px;line-height:20px;font-weight:600;}
 .dsh-nb-helpBody{margin:0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);white-space:pre-line;overflow-wrap:anywhere;}
-.dsh-nb-settingsFooter{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
+.dsh-nb-settingsFooter{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
 .dsh-nb-settingsStatus{flex:1;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dsh-nb-settingsFooterActions{display:flex;align-items:center;gap:8px;flex:none;}
 .dsh-nb-settingsDiscard{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,#000 30%,transparent);}
@@ -4279,6 +4422,8 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsOverlay{padding:8px;}
 .dsh-nb-settingsDialog{width:96vw;height:92vh;}
 .dsh-nb-settingsBody{padding:14px;}
+.dsh-nb-settingsPanel{max-width:none;}
+.dsh-nb-fieldGrid{grid-template-columns:minmax(0,1fr);}
 .dsh-nb-settingsFooter{padding:10px 14px;}
 .dsh-nb-settingsFooterActions{flex:1;justify-content:flex-end;}
 }
@@ -4287,6 +4432,8 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-stateText{margin:0;max-width:460px;font-size:13px;line-height:20px;overflow-wrap:anywhere;}
 .dsh-nb-spinner{width:22px;height:22px;border:2px solid var(--dsw-alias-border-l1);border-top-color:var(--dsw-alias-brand-primary);border-radius:50%;animation:dsh-nb-spin .8s linear infinite;}
 @keyframes dsh-nb-spin{to{transform:rotate(360deg)}}
+.dsh-nb-conflict{flex:none;display:flex;align-items:center;gap:8px;padding:7px 18px;border-top:.5px solid var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;}
+.dsh-nb-conflict span{flex:1;min-width:0;}
 .dsh-nb-status{flex:none;display:flex;align-items:center;gap:14px;height:30px;padding:0 18px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-statusSpacer{flex:1;}
 .dsh-nb-md{font-size:14px;line-height:1.75;overflow-wrap:break-word;}

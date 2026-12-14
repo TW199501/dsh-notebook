@@ -43,6 +43,9 @@ jobs:
       - name: Client registration contract
         run: node tools/check-client.mjs
 
+      - name: Paste classification
+        run: node tools/check-paste.mjs
+
       - name: Packed file set
         run: node tools/check-pack.mjs
 

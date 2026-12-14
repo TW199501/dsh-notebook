@@ -2695,6 +2695,7 @@ function createPlugin() {
       const [fullscreen, setFullscreen] = React.useState(false);
       const titleRef = React.useRef(null);
       const hostRef = React.useRef(null);
+      const sourceRef = React.useRef(null);
       const editorRef = React.useRef(null);
       const lastMarkdownRef = React.useRef(note.content);
       const initializedRef = React.useRef(false);
@@ -2812,6 +2813,10 @@ function createPlugin() {
       const applyDialog = ({ url, text }) => {
         const kind = dialog === null ? null : dialog.kind;
         setDialog(null);
+        if (mode === 'markdown') {
+          if (kind === 'link') mdWrap('[', '](' + url + ')');
+          return;
+        }
         if (!editor) return;
         if (kind === 'image') {
           editor.chain().focus().setImage({ src: url, alt: text || undefined }).run();
@@ -2861,6 +2866,59 @@ function createPlugin() {
         store.flush();
         setMode('wysiwyg');
         editor.commands.focus('end');
+      };
+
+      const sourceSelection = () => {
+        const node = sourceRef.current;
+        if (node === null) return { text: markdownDraft, start: markdownDraft.length, end: markdownDraft.length };
+        return { text: markdownDraft, start: node.selectionStart, end: node.selectionEnd };
+      };
+      const replaceSourceDraft = (next, start, end) => {
+        setMarkdownDraft(next);
+        window.setTimeout(() => {
+          const node = sourceRef.current;
+          if (node === null) return;
+          node.focus();
+          node.setSelectionRange(start, end);
+        }, 0);
+      };
+      const mdWrap = (before, after = before) => {
+        const { text, start, end } = sourceSelection();
+        const selected = text.slice(start, end);
+        const next = text.slice(0, start) + before + selected + after + text.slice(end);
+        replaceSourceDraft(next, start + before.length, end + before.length);
+      };
+      const mdPrefixLines = (prefix) => {
+        const { text, start, end } = sourceSelection();
+        const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        const lineEndRaw = text.indexOf('\n', end);
+        const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+        const lines = text.slice(lineStart, lineEnd).split('\n');
+        const remove = lines.every((line) => line.startsWith(prefix));
+        const nextLines = remove ? lines.map((line) => line.slice(prefix.length)) : lines.map((line) => prefix + line);
+        const joined = nextLines.join('\n');
+        replaceSourceDraft(text.slice(0, lineStart) + joined + text.slice(lineEnd), lineStart, lineStart + joined.length);
+      };
+      const mdHeading = (level) => {
+        const { text, start, end } = sourceSelection();
+        const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        const lineEndRaw = text.indexOf('\n', end);
+        const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+        const stripped = text.slice(lineStart, lineEnd).replace(/^#{1,6}\s+/, '');
+        const next = level === 0 ? stripped : '#'.repeat(level) + ' ' + stripped;
+        replaceSourceDraft(text.slice(0, lineStart) + next + text.slice(lineEnd), lineStart, lineStart + next.length);
+      };
+      const mdCodeBlock = () => {
+        const { text, start, end } = sourceSelection();
+        const selected = text.slice(start, end);
+        const fence = text.includes('\n```') ? '````' : '```';
+        const block = fence + '\n' + selected + '\n' + fence;
+        replaceSourceDraft(text.slice(0, start) + block + text.slice(end), start + block.length, start + block.length);
+      };
+      const mdHr = () => {
+        const { text, start, end } = sourceSelection();
+        const block = '\n---\n';
+        replaceSourceDraft(text.slice(0, start) + block + text.slice(end), start + block.length, start + block.length);
       };
 
       const content = mode === 'markdown' ? markdownDraft : note.content;
@@ -2996,11 +3054,40 @@ function createPlugin() {
               ),
             )
           : h(
-              'div',
-              { className: 'dsh-nb-sourceToolbar' },
-              h('span', { className: 'dsh-nb-sourceHint' }, t('sourceHint')),
-              h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => setMode('wysiwyg') }, t('cancel')),
-              h('button', { type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', onClick: applySource }, t('applySource')),
+              React.Fragment,
+              null,
+              h(
+                'div',
+                { className: 'dsh-nb-sourceToolbar' },
+                h('span', { className: 'dsh-nb-sourceHint' }, t('sourceHint')),
+                h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => setMode('wysiwyg') }, t('cancel')),
+                h('button', { type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', onClick: applySource }, t('applySource')),
+              ),
+              h(
+                'div',
+                { className: 'dsh-nb-toolbar', role: 'toolbar', 'aria-label': t('formattingLabel') },
+                h(
+                  'div',
+                  { className: 'dsh-nb-toolbarScroll' },
+                  h(EditorTool, { key: 'md-paragraph', label: t('toolParagraph'), glyph: 'P', onClick: () => mdHeading(0) }),
+                  h(EditorTool, { key: 'md-h1', label: t('toolH1'), glyph: 'H1', onClick: () => mdHeading(1) }),
+                  h(EditorTool, { key: 'md-h2', label: t('toolH2'), glyph: 'H2', onClick: () => mdHeading(2) }),
+                  h(EditorTool, { key: 'md-h3', label: t('toolH3'), glyph: 'H3', onClick: () => mdHeading(3) }),
+                  h('span', { className: 'dsh-nb-divider', key: 'md-divider-1' }),
+                  h(EditorTool, { key: 'md-bold', label: t('toolBold'), icon: 'bold', onClick: () => mdWrap('**') }),
+                  h(EditorTool, { key: 'md-italic', label: t('toolItalic'), icon: 'italic', onClick: () => mdWrap('*') }),
+                  h(EditorTool, { key: 'md-strike', label: t('toolStrike'), icon: 'strike', onClick: () => mdWrap('~~') }),
+                  h(EditorTool, { key: 'md-code', label: t('toolCode'), icon: 'code', onClick: () => mdWrap('`') }),
+                  h('span', { className: 'dsh-nb-divider', key: 'md-divider-2' }),
+                  h(EditorTool, { key: 'md-quote', label: t('toolQuote'), icon: 'quote', onClick: () => mdPrefixLines('> ') }),
+                  h(EditorTool, { key: 'md-ul', label: t('toolUl'), icon: 'ul', onClick: () => mdPrefixLines('- ') }),
+                  h(EditorTool, { key: 'md-ol', label: t('toolOl'), glyph: '1.', onClick: () => mdPrefixLines('1. ') }),
+                  h('span', { className: 'dsh-nb-divider', key: 'md-divider-3' }),
+                  h(EditorTool, { key: 'md-codeblock', label: t('toolCodeBlock'), icon: 'codeblock', onClick: mdCodeBlock }),
+                  h(EditorTool, { key: 'md-hr', label: t('toolHr'), icon: 'hr', onClick: mdHr }),
+                  h(EditorTool, { key: 'md-link', label: t('toolLink'), icon: 'link', onClick: () => setDialog({ kind: 'link', text: '' }) }),
+                ),
+              ),
             ),
         h(
           'div',
@@ -3012,6 +3099,7 @@ function createPlugin() {
           ),
           mode === 'markdown'
             ? h('textarea', {
+                ref: sourceRef,
                 className: 'dsh-nb-sourceArea',
                 value: markdownDraft,
                 spellCheck: false,

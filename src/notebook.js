@@ -1608,7 +1608,7 @@ function createPlugin() {
         let templateWrite = null;
         if (pending !== null && before !== null && trimmed !== before.title) {
           const nextContent = renderNoteTemplate(pending.template, trimmed, pending.date);
-          if (nextContent !== '') {
+          if (nextContent !== '' && nextContent !== before.content) {
             try {
               const written = await rpc.call('note.write', {
                 path: result.path,

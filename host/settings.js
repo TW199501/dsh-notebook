@@ -42,6 +42,39 @@ function defaultSync() {
   };
 }
 
+export const NOTES_SORTS = ['updated-desc', 'updated-asc', 'title-asc', 'title-desc'];
+
+/** Default editor/note preferences (the "official" defaults). */
+export function defaultNotes() {
+  return {
+    defaultMode: 'wysiwyg',
+    fontSize: 15,
+    lineWidth: 720,
+    autosaveMs: 800,
+    sort: 'updated-desc',
+    template: '',
+  };
+}
+
+function clampNumber(value, fallback, min, max) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(number)));
+}
+
+function mergeNotes(value) {
+  const defaults = defaultNotes();
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return defaults;
+  return {
+    defaultMode: value.defaultMode === 'markdown' ? 'markdown' : 'wysiwyg',
+    fontSize: clampNumber(value.fontSize, defaults.fontSize, 12, 24),
+    lineWidth: clampNumber(value.lineWidth, defaults.lineWidth, 480, 1200),
+    autosaveMs: clampNumber(value.autosaveMs, defaults.autosaveMs, 300, 5000),
+    sort: NOTES_SORTS.includes(value.sort) ? value.sort : defaults.sort,
+    template: typeof value.template === 'string' ? value.template.slice(0, 20000) : '',
+  };
+}
+
 /**
  * @param {string} dshHome absolute `$DSH_HOME`.
  */
@@ -54,6 +87,7 @@ export function defaultSettings(dshHome) {
     local: { dir: path.join(configDir, 'notes') },
     sync: defaultSync(),
     search: { mode: 'auto', maxResults: 50, indexDir: '.index' },
+    notes: defaultNotes(),
   };
 }
 
@@ -137,7 +171,7 @@ export class SettingsStore {
     this.settingsFile = defaults.settingsFile;
     this.secretsFile = defaults.secretsFile;
     this.defaults = defaults;
-    this.state = { local: { ...defaults.local }, sync: defaultSync(), search: mergeSearch(null) };
+    this.state = { local: { ...defaults.local }, sync: defaultSync(), search: mergeSearch(null), notes: defaultNotes() };
     this.loadError = null;
   }
 
@@ -158,10 +192,11 @@ export class SettingsStore {
           local: { dir: path.resolve(expandHome(directory)) },
           sync: mergeSync(parsed.sync),
           search: mergeSearch(parsed.search),
+          notes: mergeNotes(parsed.notes),
         };
       } catch (error) {
         this.loadError = String(error?.message || error);
-        this.state = { local: { dir: this.defaults.local.dir }, sync: mergeSync(parsed.sync), search: mergeSearch(parsed.search) };
+        this.state = { local: { dir: this.defaults.local.dir }, sync: mergeSync(parsed.sync), search: mergeSearch(parsed.search), notes: mergeNotes(parsed.notes) };
       }
     }
     return this.read();
@@ -172,6 +207,7 @@ export class SettingsStore {
       local: { dir: this.state.local.dir },
       sync: structuredClone(this.state.sync),
       search: structuredClone(this.state.search),
+      notes: structuredClone(this.state.notes),
       secrets: await this.secretStatus(),
       configDir: this.configDir,
       defaultDir: this.defaults.local.dir,
@@ -194,7 +230,8 @@ export class SettingsStore {
     await fs.mkdir(validation.absolute, { recursive: true });
     const sync = mergeSync(payload.sync);
     const search = mergeSearch(payload.search);
-    const next = { local: { dir: validation.absolute }, sync, search };
+    const notes = payload.notes === undefined ? structuredClone(this.state.notes) : mergeNotes(payload.notes);
+    const next = { local: { dir: validation.absolute }, sync, search, notes };
     if (payload.secrets !== undefined) await this.writeSecrets(payload.secrets);
     await fs.mkdir(this.configDir, { recursive: true, mode: 0o700 });
     const temporary = path.join(this.configDir, `.settings.tmp-${process.pid}-${Date.now()}`);

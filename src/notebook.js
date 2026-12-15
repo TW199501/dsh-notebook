@@ -57,15 +57,20 @@ function createPlugin() {
       };
     }
 
-    /** Expand {{title}} and {{date}} inside the user's new-note template. */
-    function renderNoteTemplate(template, title) {
-      if (typeof template !== 'string' || template === '') return '';
-      const now = new Date();
+    /** The date stamp substituted for {{date}} when a template is rendered. */
+    function noteTemplateDate(now) {
+      const date = now || new Date();
       const pad = (value) => String(value).padStart(2, '0');
-      const date = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    /** Expand {{title}} and {{date}} inside the user's new-note template. */
+    function renderNoteTemplate(template, title, dateText) {
+      if (typeof template !== 'string' || template === '') return '';
+      const stamp = typeof dateText === 'string' ? dateText : noteTemplateDate(new Date());
       return template
         .replace(/\{\{\s*title\s*\}\}/g, title || '')
-        .replace(/\{\{\s*date\s*\}\}/g, date);
+        .replace(/\{\{\s*date\s*\}\}/g, stamp);
     }
 
     const en = {
@@ -303,6 +308,7 @@ function createPlugin() {
       aiPlanEmpty: 'The folder structure already looks fine; no changes suggested.',
       aiSkipped: 'Skipped {count} unsafe suggestion(s).',
       aiApplyResult: 'Applied: {applied}; skipped: {skipped}; failed: {failed}.',
+      aiWorking: 'AI is working…',
       aiCreateFolder: 'Create folder: {path}',
       aiMoveNote: 'Move: {from} → {to}',
       aiRenameNote: 'Rename: {from} → {to}',
@@ -592,6 +598,7 @@ function createPlugin() {
       aiPlanEmpty: '目前文件夹结构已合适，没有建议的变更。',
       aiSkipped: '已略过 {count} 项不安全的建议。',
       aiApplyResult: '已套用：{applied}；略过：{skipped}；失败：{failed}。',
+      aiWorking: 'AI 正在處理…',
       aiCreateFolder: '建立文件夹：{path}',
       aiMoveNote: '移动：{from} → {to}',
       aiRenameNote: '重新命名：{from} → {to}',
@@ -879,6 +886,7 @@ function createPlugin() {
       aiPlanEmpty: '目前資料夾結構已合適，沒有建議的變更。',
       aiSkipped: '已略過 {count} 項不安全的建議。',
       aiApplyResult: '已套用：{applied}；略過：{skipped}；失敗：{failed}。',
+      aiWorking: 'AI 正在處理…',
       aiCreateFolder: '建立資料夾：{path}',
       aiMoveNote: '移動：{from} → {to}',
       aiRenameNote: '重新命名：{from} → {to}',
@@ -1223,6 +1231,9 @@ function createPlugin() {
       let initialSeed = null;
       let loadToken = 0;
       let initialized = false;
+      // The just-created note's template body, so {{title}} can be re-expanded
+      // if the user types the title before touching the body.
+      let templateDraft = null;
 
       function emit() {
         for (const listener of Array.from(listeners)) {
@@ -1547,7 +1558,9 @@ function createPlugin() {
           title: title || (seedText ? seedText.untitledNote : t('untitledNote')),
         });
         const createdTitle = pathName(result.path).replace(/\.md$/i, '');
-        const template = renderNoteTemplate(state.notesSettings?.template || '', createdTitle);
+        const templateSource = state.notesSettings?.template || '';
+        const templateDate = noteTemplateDate(new Date());
+        const template = renderNoteTemplate(templateSource, createdTitle, templateDate);
         let content = '';
         let version = result.version;
         let updatedAt = result.updatedAt;
@@ -1557,6 +1570,8 @@ function createPlugin() {
           version = written.version;
           updatedAt = written.updatedAt ?? updatedAt;
         }
+        templateDraft =
+          template === '' ? null : { noteId: result.path, template: templateSource, date: templateDate, content: template };
         const note = {
           id: result.path,
           path: result.path,
@@ -1581,16 +1596,55 @@ function createPlugin() {
       async function renameNote(id, title) {
         const trimmed = String(title || '').trim();
         if (trimmed === '') return;
+        const before = noteById(id);
+        const pending =
+          before !== null &&
+          templateDraft !== null &&
+          templateDraft.noteId === id &&
+          before.content === templateDraft.content
+            ? templateDraft
+            : null;
         const result = await rpc.call('note.rename', { path: id, title: trimmed });
+        let templateWrite = null;
+        if (pending !== null && before !== null && trimmed !== before.title) {
+          const nextContent = renderNoteTemplate(pending.template, trimmed, pending.date);
+          if (nextContent !== '') {
+            try {
+              const written = await rpc.call('note.write', {
+                path: result.path,
+                content: nextContent,
+                baseVersion: before.version,
+              });
+              templateWrite = {
+                content: nextContent,
+                version: written.version,
+                updatedAt: written.updatedAt,
+              };
+            } catch (error) {
+              // The rename already succeeded; keep the old template body.
+            }
+          }
+        }
+        if (pending !== null && templateWrite === null) templateDraft = null;
         if (result.path === id) {
           setState({
-            notes: state.notes.map((note) =>
-              note.id === id ? Object.assign({}, note, { title: trimmed.slice(0, 120) }) : note,
-            ),
+            notes: state.notes.map((note) => {
+              if (note.id !== id) return note;
+              const patch = { title: trimmed.slice(0, 120) };
+              if (templateWrite !== null) {
+                Object.assign(patch, {
+                  content: templateWrite.content,
+                  version: templateWrite.version,
+                  updatedAt: templateWrite.updatedAt ?? note.updatedAt,
+                  revision: (note.revision || 0) + 1,
+                });
+              }
+              return Object.assign({}, note, patch);
+            }),
           });
           return;
         }
-        const note = noteById(id);
+        const note = before !== null ? before : noteById(id);
         if (note === null) return;
         const next = Object.assign({}, note, {
           id: result.path,
@@ -1598,6 +1652,15 @@ function createPlugin() {
           title: pathName(result.path).replace(/\.md$/i, ''),
           folderId: pathParent(result.path),
         });
+        if (templateWrite !== null) {
+          next.content = templateWrite.content;
+          next.version = templateWrite.version;
+          next.updatedAt = templateWrite.updatedAt ?? next.updatedAt;
+          next.revision = (next.revision || 0) + 1;
+        }
+        if (pending !== null && templateWrite !== null) {
+          templateDraft = Object.assign({}, pending, { noteId: result.path, content: templateWrite.content });
+        }
         setState({
           notes: state.notes.map((candidate) => (candidate.id === id ? next : candidate)),
           activeNoteId: state.activeNoteId === id ? next.id : state.activeNoteId,
@@ -1608,6 +1671,7 @@ function createPlugin() {
       function updateNoteContent(id, content) {
         const note = noteById(id);
         if (note === null) return;
+        if (templateDraft !== null && templateDraft.noteId === id) templateDraft = null;
         setState({
           notes: state.notes.map((candidate) =>
             candidate.id === id ? Object.assign({}, candidate, { content, updatedAt: Date.now() }) : candidate,
@@ -3370,6 +3434,9 @@ function createPlugin() {
       const [aiError, setAiError] = React.useState(null);
       const titleRef = React.useRef(null);
       const hostRef = React.useRef(null);
+      const tiptapHostRef = React.useRef(null);
+      const suppressNativeMenuRef = React.useRef(false);
+      const suppressTimerRef = React.useRef(null);
       const sourceRef = React.useRef(null);
       const editorRef = React.useRef(null);
       const lastMarkdownRef = React.useRef(note.content);
@@ -3449,6 +3516,43 @@ function createPlugin() {
         document.addEventListener('fullscreenchange', handle);
         return () => document.removeEventListener('fullscreenchange', handle);
       }, []);
+
+      // DSH's Electron main process shows its own edit menu on every right-click
+      // in an editable area. Temporarily leave edit mode while the context menu
+      // opens in a table so only our table menu appears.
+      React.useEffect(() => {
+        const node = tiptapHostRef.current;
+        if (node === null || !editor) return undefined;
+        const hideEditableForContextMenu = (event) => {
+          if (event.button !== 2) return;
+          const target = event.target;
+          if (!(target instanceof Element) || target.closest('td, th') === null) return;
+          suppressNativeMenuRef.current = true;
+          editor.setEditable(false);
+          if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+          // Context menus open after mousedown, so keep edit mode off until our
+          // onContextMenu handler has run. Restore anyway if none follows.
+          suppressTimerRef.current = window.setTimeout(() => {
+            suppressTimerRef.current = null;
+            if (suppressNativeMenuRef.current) {
+              suppressNativeMenuRef.current = false;
+              if (!editor.isDestroyed) editor.setEditable(true);
+            }
+          }, 1000);
+        };
+        node.addEventListener('mousedown', hideEditableForContextMenu, true);
+        return () => {
+          node.removeEventListener('mousedown', hideEditableForContextMenu, true);
+          if (suppressTimerRef.current !== null) {
+            window.clearTimeout(suppressTimerRef.current);
+            suppressTimerRef.current = null;
+          }
+          if (suppressNativeMenuRef.current) {
+            suppressNativeMenuRef.current = false;
+            if (!editor.isDestroyed) editor.setEditable(true);
+          }
+        };
+      }, [editor]);
 
       React.useEffect(() => {
         let alive = true;
@@ -3653,7 +3757,18 @@ function createPlugin() {
         if (!(target instanceof Element) || target.closest('td, th') === null) return;
         event.preventDefault();
         const coords = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
-        if (coords) editor.chain().focus().setTextSelection(coords.pos).run();
+        const restore = () => {
+          if (suppressTimerRef.current !== null) {
+            window.clearTimeout(suppressTimerRef.current);
+            suppressTimerRef.current = null;
+          }
+          if (suppressNativeMenuRef.current) {
+            suppressNativeMenuRef.current = false;
+            if (!editor.isDestroyed) editor.setEditable(true);
+          }
+          if (coords) editor.chain().focus().setTextSelection(coords.pos).run();
+        };
+        window.setTimeout(restore, 0);
         setMoreMenu(null);
         setTableMenu({
           left: Math.max(8, Math.min(event.clientX, window.innerWidth - 240)),
@@ -3833,6 +3948,16 @@ function createPlugin() {
         setAiBusy('apply');
         setAiError(null);
         try {
+          // Make sure edits typed while the plan was being generated reach disk
+          // before any note is moved.
+          const snapshot = typeof store.getSnapshot === 'function' ? store.getSnapshot() : null;
+          if (snapshot !== null && snapshot.dirty) {
+            const flushed = await store.flush();
+            if (flushed === false) {
+              setAiError(t('saveFailed'));
+              return;
+            }
+          }
           const result = await store.aiApplyOrganize(aiPreview.actions);
           setAiPreview(null);
           await store.refreshTree();
@@ -3919,6 +4044,9 @@ function createPlugin() {
               disabled: aiBusy !== null,
               onClick: () => void runAiOrganize(),
             }),
+            aiBusy === null || aiPreview !== null
+              ? null
+              : h('span', { className: 'dsh-nb-aiBusy', role: 'status', 'aria-live': 'polite' }, t('aiWorking')),
           ),
           h(
             'div',
@@ -4057,7 +4185,7 @@ function createPlugin() {
           { className: 'dsh-nb-editorBody' },
           h(
             'div',
-            { className: 'dsh-nb-tiptapHost', style: mode === 'markdown' ? { display: 'none' } : undefined, onContextMenu: openTableMenu },
+            { ref: tiptapHostRef, className: 'dsh-nb-tiptapHost', style: mode === 'markdown' ? { display: 'none' } : undefined, onContextMenu: openTableMenu },
             editor === null ? null : h(EditorContent, { editor }),
           ),
           mode === 'markdown'
@@ -5656,6 +5784,7 @@ html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(18px + var(--dsh-
 .dsh-nb-lockGlyph{flex:none;color:var(--dsw-alias-state-warn-primary);}
 .dsh-nb-aiActions{flex:none;display:flex;align-items:center;gap:2px;}
 .dsh-nb-aiWrap{display:inline-flex;}
+.dsh-nb-aiBusy{flex:none;padding:0 4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:nowrap;}
 .dsh-nb-aiOverlay{position:fixed;inset:0;z-index:10030;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);}
 .dsh-nb-aiDialog{display:flex;flex-direction:column;width:min(880px,94vw);max-height:min(86vh,760px);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);overflow:hidden;}
 .dsh-nb-aiHead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 10px;}

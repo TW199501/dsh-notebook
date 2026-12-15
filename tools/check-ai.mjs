@@ -54,6 +54,9 @@ try {
 
   assert.equal(normalizeOptimizedMarkdown('```markdown\n# Title\n```'), '# Title');
   assert.equal(normalizeOptimizedMarkdown('\uFEFF# Title\r\n\r\n'), '# Title');
+  assert.equal(normalizeOptimizedMarkdown('---\n# Title\n---', '# Title'), '# Title');
+  assert.equal(normalizeOptimizedMarkdown('---\n# Title\n---', '---\nOriginal\n---'), '---\n# Title\n---');
+  assert.ok(!/\n---\n/.test(buildOptimizeMessages('proofread', 'T', 'body').user), 'prompt boundaries are not --- delimiters');
 
   assert.deepEqual(parseJsonLoose('```json\n{"summary":"s","actions":[]}\n```'), { summary: 's', actions: [] });
   assert.deepEqual(parseJsonLoose('prefix {"actions":[1]} suffix'), { actions: [1] });
@@ -138,6 +141,17 @@ try {
   assert.equal(calls[0].messages[0].content[0].type, 'text');
   assert.match(calls[0].messages[0].content[0].text, /校對錯字/);
   assert.equal(await fs.readFile(path.join(temporary, 'notebook', 'notes', 'Messy.md'), 'utf8'), '', 'optimize must not write the note');
+  // A model that wraps its answer in --- delimiters (old prompt echo) is cleaned up.
+  reply = '---\n# 已校正二\n---';
+  const cleaned = await host.aiOptimize({ path: 'Messy.md', action: 'proofread' });
+  assert.equal(cleaned.markdown, '# 已校正二');
+  // But real edge rules in the original note are preserved.
+  await fs.writeFile(path.join(temporary, 'notebook', 'notes', 'Messy.md'), '---\n# ORIG\n---\n');
+  await host.ensureStorage().then((s) => s.init());
+  reply = '---\n# ORIG 2\n---';
+  const kept = await host.aiOptimize({ path: 'Messy.md', action: 'proofread' });
+  assert.equal(kept.markdown, '---\n# ORIG 2\n---');
+  await fs.writeFile(path.join(temporary, 'notebook', 'notes', 'Messy.md'), '');
 
   // Protected folder is read-only for AI, and unknown actions are rejected.
   await expectCode(host.aiOptimize({ path: '學習問答/Tutor note.md', action: 'proofread' }), 'notebook/protected');

@@ -213,7 +213,7 @@ export class NotebookHost {
     const note = await storage.readNote(target);
     const messages = buildOptimizeMessages(action, noteTitle(target), note.content);
     const raw = await this.streamAi(context, messages);
-    const markdown = normalizeOptimizedMarkdown(raw);
+    const markdown = normalizeOptimizedMarkdown(raw, note.content);
     if (markdown === '') throw new NotebookError('notebook/ai-failed', 'AI returned an empty note.');
     return { action, markdown, model: `${context.selection.provider}/${context.selection.model}` };
   }

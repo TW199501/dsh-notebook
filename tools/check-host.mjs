@@ -42,6 +42,36 @@ try {
   const cloudTest = await settings.testProvider('github');
   assert.equal(cloudTest.ok, false);
 
+  // Notes defaults: new installations use sensible defaults and writes clamp.
+  assert.deepEqual(initial.notes, {
+    defaultMode: 'wysiwyg',
+    fontSize: 15,
+    lineWidth: 720,
+    autosaveMs: 800,
+    sort: 'updated-desc',
+    template: '',
+  });
+  const savedNotes = await settings.write({
+    local: { dir: customRoot },
+    sync: { provider: 'off' },
+    notes: {
+      defaultMode: 'markdown',
+      fontSize: 99,
+      lineWidth: 10,
+      autosaveMs: 1,
+      sort: 'title-asc',
+      template: 'x'.repeat(25000),
+    },
+  });
+  assert.equal(savedNotes.notes.defaultMode, 'markdown');
+  assert.equal(savedNotes.notes.fontSize, 24);
+  assert.equal(savedNotes.notes.lineWidth, 480);
+  assert.equal(savedNotes.notes.autosaveMs, 300);
+  assert.equal(savedNotes.notes.sort, 'title-asc');
+  assert.equal(savedNotes.notes.template.length, 20000);
+  const reloadedSettings = await new SettingsStore({ dshHome: temporary }).load();
+  assert.deepEqual(reloadedSettings.notes, savedNotes.notes);
+
   // --- storage ------------------------------------------------------------
   const storage = new NotebookStorage({ root: customRoot });
   await storage.init();

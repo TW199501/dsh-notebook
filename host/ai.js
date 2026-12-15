@@ -75,15 +75,33 @@ export function buildOptimizeMessages(action, title, content) {
   if (spec === null) throw new NotebookError('notebook/invalid-request', 'Unknown AI action');
   return {
     system: OPTIMIZE_SYSTEM,
-    user: `任務：${spec.instruction}\n\n標題：${title}\n\n---\n${content}\n---`,
+    user: `任務：${spec.instruction}\n\n筆記標題：${title}\n\n以下是筆記的完整 Markdown 內容（請直接輸出改寫後的內容，不要輸出任何邊界標記或分隔線）：\n${content}`,
   };
 }
 
 /** Strip a wrapping markdown fence and normalise line endings in model output. */
-export function normalizeOptimizedMarkdown(text) {
+export function normalizeOptimizedMarkdown(text, original) {
   let out = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
   const fence = /^```(?:markdown|md)\s*\n([\s\S]*)\n```\s*$/i.exec(out);
   if (fence !== null) out = fence[1].trim();
+  // Some models still wrap the whole answer in horizontal-rule delimiters
+  // (mirroring the old prompt style). Drop exactly one such wrapper pair
+  // unless the original note itself uses rules at its edges.
+  const lines = out.split('\n');
+  if (
+    lines.length >= 3 &&
+    /^-{3,}\s*$/.test(lines[0].trim()) &&
+    /^-{3,}\s*$/.test(lines[lines.length - 1].trim())
+  ) {
+    const originalLines = String(original ?? '').replace(/\r\n/g, '\n').trim().split('\n');
+    const originalHasEdgeRule =
+      originalLines.length > 0 &&
+      (/^-{3,}\s*$/.test(originalLines[0].trim()) || /^-{3,}\s*$/.test(originalLines[originalLines.length - 1].trim()));
+    if (!originalHasEdgeRule) {
+      const inner = lines.slice(1, -1).join('\n').trim();
+      if (inner !== '') out = inner;
+    }
+  }
   return out;
 }
 

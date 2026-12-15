@@ -17,13 +17,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
           node-version: '24'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: JavaScript syntax
-        run: node --check lib/client.js && node --check index.js && node --check host/errors.js && node --check host/paths.js && node --check host/storage.js && node --check host/settings.js && node --check host/host.js && node --check host/sync.js && node --check host/search.js && node --check host/providers/github.js && node --check host/providers/google.js && node --check host/providers/webdav.js && node --check host/providers/s3.js && node --check src/notebook.js && node --check build.mjs
+        run: node --check lib/client.js && node --check index.js && node --check host/errors.js && node --check host/paths.js && node --check host/storage.js && node --check host/settings.js && node --check host/ai.js && node --check host/host.js && node --check host/sync.js && node --check host/search.js && node --check host/providers/github.js && node --check host/providers/google.js && node --check host/providers/webdav.js && node --check host/providers/s3.js && node --check src/editor-extensions.js && node --check src/notebook.js && node --check build.mjs
 
       - name: Bundle, manifest and metadata invariants
         run: node tools/verify-bundle.mjs
@@ -34,6 +43,9 @@ jobs:
       - name: Sync core
         run: node tools/check-sync.mjs
 
+      - name: AI helpers and protected folder
+        run: node tools/check-ai.mjs
+
       - name: Provider protocols
         run: node tools/check-providers.mjs
 
@@ -42,6 +54,9 @@ jobs:
 
       - name: Client registration contract
         run: node tools/check-client.mjs
+
+      - name: Editor Markdown round-trip
+        run: node tools/check-editor.mjs
 
       - name: Paste classification
         run: node tools/check-paste.mjs

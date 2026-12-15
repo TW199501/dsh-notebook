@@ -12,13 +12,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import { Markdown } from '@tiptap/markdown';
-import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
-import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
-import Image from '@tiptap/extension-image';
-import Placeholder from '@tiptap/extension-placeholder';
+import { createEditorExtensions } from './editor-extensions.js';
 
 const h = React.createElement;
 
@@ -27,6 +21,52 @@ function createPlugin() {
     const PANEL_ID = 'notebook';
     const STORAGE_KEY = 'dsh.notebook.v1';
     const SAVE_DELAY = 400;
+    const DEFAULT_NOTES_SETTINGS = {
+      defaultMode: 'wysiwyg',
+      fontSize: 15,
+      lineWidth: 720,
+      autosaveMs: 800,
+      sort: 'updated-desc',
+      template: '',
+    };
+    const NOTE_SORTS = ['updated-desc', 'updated-asc', 'title-asc', 'title-desc'];
+    /** Folders owned by dsh-learning-tutor; AI helpers must not modify them. */
+    const PROTECTED_FOLDERS = ['學習問答'];
+
+    function isProtectedPath(relative) {
+      const normalized = String(relative || '').replace(/^\/+|\/+$/g, '');
+      if (normalized === '') return false;
+      return PROTECTED_FOLDERS.some((folder) => normalized === folder || normalized.startsWith(folder + '/'));
+    }
+
+    /** Keep the client's note defaults aligned with the Host's settings validation. */
+    function normalizeNotesSettings(value) {
+      const defaults = DEFAULT_NOTES_SETTINGS;
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return { ...defaults };
+      const clamp = (input, fallback, min, max) => {
+        const number = Number(input);
+        return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
+      };
+      return {
+        defaultMode: value.defaultMode === 'markdown' ? 'markdown' : 'wysiwyg',
+        fontSize: clamp(value.fontSize, defaults.fontSize, 12, 24),
+        lineWidth: clamp(value.lineWidth, defaults.lineWidth, 480, 1200),
+        autosaveMs: clamp(value.autosaveMs, defaults.autosaveMs, 300, 5000),
+        sort: NOTE_SORTS.includes(value.sort) ? value.sort : defaults.sort,
+        template: typeof value.template === 'string' ? value.template.slice(0, 20000) : '',
+      };
+    }
+
+    /** Expand {{title}} and {{date}} inside the user's new-note template. */
+    function renderNoteTemplate(template, title) {
+      if (typeof template !== 'string' || template === '') return '';
+      const now = new Date();
+      const pad = (value) => String(value).padStart(2, '0');
+      const date = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      return template
+        .replace(/\{\{\s*title\s*\}\}/g, title || '')
+        .replace(/\{\{\s*date\s*\}\}/g, date);
+    }
 
     const en = {
       panel: 'Notebook',
@@ -71,6 +111,32 @@ function createPlugin() {
       settingsTabWebdav: 'WebDAV',
       settingsTabS3: 'S3',
       settingsTabHelp: 'Setup guide',
+      settingsTabNotes: 'Notes',
+      settingsNotesHeading: 'Note defaults',
+      settingsDefaultMode: 'Default view',
+      settingsModeWysiwyg: 'WYSIWYG editor',
+      settingsModeMarkdown: 'Markdown source',
+      settingsFontSize: 'Editor font size (px)',
+      settingsLineWidth: 'Editor line width (px)',
+      settingsAutosaveMs: 'Autosave delay (ms)',
+      settingsSort: 'Note order',
+      settingsSortUpdatedDesc: 'Updated (newest first)',
+      settingsSortUpdatedAsc: 'Updated (oldest first)',
+      settingsSortTitleAsc: 'Title (A-Z)',
+      settingsSortTitleDesc: 'Title (Z-A)',
+      settingsTemplate: 'New note template',
+      settingsTemplateHint: 'Used when creating a note. Supports {{title}} and {{date}}.',
+      settingsAboutHeading: 'About',
+      settingsAboutNotebook: 'Notebook version',
+      settingsAboutTiptap: 'TipTap version',
+      settingsAboutUpdate: 'TipTap update',
+      settingsAboutNotChecked: 'Not checked',
+      settingsAboutUpToDate: 'Up to date',
+      settingsAboutUpdateAvailable: 'Update available: {version}',
+      settingsAboutUpdateHint: 'TipTap is bundled into the plugin bundle; updating it requires a new plugin build. A weekly workflow opens a pull request when a newer TipTap is released.',
+      settingsCheckUpdate: 'Check TipTap update',
+      settingsCheckingUpdate: 'Checking...',
+      settingsUpdateCheckFailed: 'Check failed: {error}',
       settingsPathLabel: 'Notebook folder',
       settingsBrowse: 'Browse…',
       settingsSubfolder: 'Create a dsh-notebook subfolder',
@@ -188,6 +254,59 @@ function createPlugin() {
       toolImage: 'Image',
       toolTable: 'Table',
       toolHr: 'Divider',
+      toolMore: 'More',
+      toolH4: 'Heading 4',
+      toolH5: 'Heading 5',
+      toolH6: 'Heading 6',
+      toolAlignLeft: 'Align left',
+      toolAlignCenter: 'Align center',
+      toolAlignRight: 'Align right',
+      toolAlignJustify: 'Justify',
+      toolHighlight: 'Highlight',
+      toolTextColor: 'Text color',
+      toolColorClear: 'Default color',
+      toolSuperscript: 'Superscript',
+      toolSubscript: 'Subscript',
+      toolClearFormatting: 'Clear formatting',
+      tableMenuLabel: 'Table actions',
+      tableAddRowBefore: 'Add row above',
+      tableAddRowAfter: 'Add row below',
+      tableAddColumnBefore: 'Add column left',
+      tableAddColumnAfter: 'Add column right',
+      tableDeleteRow: 'Delete row',
+      tableDeleteColumn: 'Delete column',
+      tableDeleteTable: 'Delete table',
+      tableMergeCells: 'Merge cells',
+      tableSplitCell: 'Split cell',
+      tableToggleHeaderRow: 'Toggle header row',
+      protectedFolderHint: 'Tutor folder: AI cannot modify',
+      aiOptimizeNote: 'AI optimize note',
+      aiOrganizeFolders: 'AI organize folders',
+      aiMenuTitle: 'AI optimize',
+      aiActionProofread: 'Proofread typos',
+      aiActionStructure: 'Restructure headings',
+      aiActionFormat: 'Fix formatting',
+      aiActionSummary: 'Condense summary',
+      aiOptimizeTitle: 'Preview AI suggestion',
+      aiOrganizeTitle: 'Preview folder organization',
+      aiModelLabel: 'Model: {model}',
+      aiApply: 'Apply',
+      aiApplied: 'Applied',
+      aiStalePreview: 'The note changed while AI was working. Generate the preview again.',
+      aiCancel: 'Cancel',
+      aiApplying: 'Applying...',
+      aiFailed: 'AI request failed',
+      aiUnavailable: 'AI model is not configured yet. Pick a model in the chat composer first.',
+      aiProtectedTooltip: 'Tutor folder: AI cannot modify it',
+      aiProtectedNotice: 'This note is in the protected tutor folder; AI cannot change it.',
+      aiNoChanges: 'No changes suggested.',
+      aiPlanEmpty: 'The folder structure already looks fine; no changes suggested.',
+      aiSkipped: 'Skipped {count} unsafe suggestion(s).',
+      aiApplyResult: 'Applied: {applied}; skipped: {skipped}; failed: {failed}.',
+      aiCreateFolder: 'Create folder: {path}',
+      aiMoveNote: 'Move: {from} → {to}',
+      aiRenameNote: 'Rename: {from} → {to}',
+      aiDiffLabel: 'Suggested changes',
       toolUndo: 'Undo',
       toolRedo: 'Redo',
       boldPlaceholder: 'bold text',
@@ -281,6 +400,32 @@ function createPlugin() {
       settingsTabWebdav: 'WebDAV',
       settingsTabS3: 'S3',
       settingsTabHelp: '设置说明',
+      settingsTabNotes: '笔记',
+      settingsNotesHeading: '笔记默认设置',
+      settingsDefaultMode: '默认视图',
+      settingsModeWysiwyg: '所见即所得编辑器',
+      settingsModeMarkdown: 'Markdown 源码',
+      settingsFontSize: '编辑区字号（px）',
+      settingsLineWidth: '编辑区行宽（px）',
+      settingsAutosaveMs: '自动保存间隔（毫秒）',
+      settingsSort: '笔记排序',
+      settingsSortUpdatedDesc: '更新时间（新→旧）',
+      settingsSortUpdatedAsc: '更新时间（旧→新）',
+      settingsSortTitleAsc: '标题（A-Z）',
+      settingsSortTitleDesc: '标题（Z-A）',
+      settingsTemplate: '新笔记模板',
+      settingsTemplateHint: '新建笔记时使用。支持 {{title}} 与 {{date}}。',
+      settingsAboutHeading: '关于',
+      settingsAboutNotebook: '笔记本版本',
+      settingsAboutTiptap: 'TipTap 版本',
+      settingsAboutUpdate: 'TipTap 更新',
+      settingsAboutNotChecked: '尚未检查',
+      settingsAboutUpToDate: '已是最新',
+      settingsAboutUpdateAvailable: '有可用更新：{version}',
+      settingsAboutUpdateHint: 'TipTap 已打包进插件包，更新需要重新构建并发布插件。每周工作流会在有新版本时自动开 PR。',
+      settingsCheckUpdate: '检查 TipTap 更新',
+      settingsCheckingUpdate: '检查中…',
+      settingsUpdateCheckFailed: '检查失败：{error}',
       settingsPathLabel: '笔记本文件夹',
       settingsBrowse: '浏览…',
       settingsSubfolder: '创建 dsh-notebook 子文件夹',
@@ -398,6 +543,59 @@ function createPlugin() {
       toolImage: '图片',
       toolTable: '表格',
       toolHr: '分割线',
+      toolMore: '更多',
+      toolH4: '标题 4',
+      toolH5: '标题 5',
+      toolH6: '标题 6',
+      toolAlignLeft: '左对齐',
+      toolAlignCenter: '居中',
+      toolAlignRight: '右对齐',
+      toolAlignJustify: '两端对齐',
+      toolHighlight: '高亮',
+      toolTextColor: '文字颜色',
+      toolColorClear: '默认颜色',
+      toolSuperscript: '上标',
+      toolSubscript: '下标',
+      toolClearFormatting: '清除格式',
+      tableMenuLabel: '表格操作',
+      tableAddRowBefore: '在上方插入行',
+      tableAddRowAfter: '在下方插入行',
+      tableAddColumnBefore: '在左侧插入列',
+      tableAddColumnAfter: '在右侧插入列',
+      tableDeleteRow: '删除行',
+      tableDeleteColumn: '删除列',
+      tableDeleteTable: '删除表格',
+      tableMergeCells: '合并单元格',
+      tableSplitCell: '拆分单元格',
+      tableToggleHeaderRow: '切换标题行',
+      protectedFolderHint: '小老师文件夹：AI 不可修改',
+      aiOptimizeNote: 'AI 优化笔记',
+      aiOrganizeFolders: 'AI 整理文件夹',
+      aiMenuTitle: 'AI 优化',
+      aiActionProofread: '校对错字',
+      aiActionStructure: '重排标题结构',
+      aiActionFormat: '修正格式',
+      aiActionSummary: '精简摘要',
+      aiOptimizeTitle: '预览 AI 建议',
+      aiOrganizeTitle: '预览文件夹整理方案',
+      aiModelLabel: '模型：{model}',
+      aiApply: '套用',
+      aiApplied: '已套用',
+      aiStalePreview: 'AI 處理期間筆記已變更，請重新產生預覽。',
+      aiCancel: '取消',
+      aiApplying: '套用中…',
+      aiFailed: 'AI 请求失败',
+      aiUnavailable: '尚未设置 AI 模型。请先在对话框左下方选择模型。',
+      aiProtectedTooltip: '小老师文件夹：AI 不可修改',
+      aiProtectedNotice: '这篇笔记在小老师保护文件夹中，AI 不可修改。',
+      aiNoChanges: '没有建议的变更。',
+      aiPlanEmpty: '目前文件夹结构已合适，没有建议的变更。',
+      aiSkipped: '已略过 {count} 项不安全的建议。',
+      aiApplyResult: '已套用：{applied}；略过：{skipped}；失败：{failed}。',
+      aiCreateFolder: '建立文件夹：{path}',
+      aiMoveNote: '移动：{from} → {to}',
+      aiRenameNote: '重新命名：{from} → {to}',
+      aiDiffLabel: '建议的变更',
       toolUndo: '撤销',
       toolRedo: '重做',
       boldPlaceholder: '粗体文字',
@@ -491,6 +689,32 @@ function createPlugin() {
       settingsTabWebdav: 'WebDAV',
       settingsTabS3: 'S3',
       settingsTabHelp: '設定說明',
+      settingsTabNotes: '筆記',
+      settingsNotesHeading: '筆記預設設定',
+      settingsDefaultMode: '預設檢視模式',
+      settingsModeWysiwyg: '所見即所得編輯器',
+      settingsModeMarkdown: 'Markdown 原始碼',
+      settingsFontSize: '編輯區字級（px）',
+      settingsLineWidth: '編輯區行寬（px）',
+      settingsAutosaveMs: '自動儲存間隔（毫秒）',
+      settingsSort: '筆記排序',
+      settingsSortUpdatedDesc: '更新時間（新→舊）',
+      settingsSortUpdatedAsc: '更新時間（舊→新）',
+      settingsSortTitleAsc: '標題（A-Z）',
+      settingsSortTitleDesc: '標題（Z-A）',
+      settingsTemplate: '新筆記範本',
+      settingsTemplateHint: '新建筆記時使用。支援 {{title}} 與 {{date}}。',
+      settingsAboutHeading: '關於',
+      settingsAboutNotebook: '筆記本版本',
+      settingsAboutTiptap: 'TipTap 版本',
+      settingsAboutUpdate: 'TipTap 更新',
+      settingsAboutNotChecked: '尚未檢查',
+      settingsAboutUpToDate: '已是最新',
+      settingsAboutUpdateAvailable: '有可用更新：{version}',
+      settingsAboutUpdateHint: 'TipTap 會打包進外掛包，更新需要重新建置並發佈外掛。每週工作流會在有新版本時自動開 PR。',
+      settingsCheckUpdate: '檢查 TipTap 更新',
+      settingsCheckingUpdate: '檢查中…',
+      settingsUpdateCheckFailed: '檢查失敗：{error}',
       settingsPathLabel: '筆記本資料夾',
       settingsBrowse: '瀏覽…',
       settingsSubfolder: '建立 dsh-notebook 子資料夾',
@@ -608,6 +832,57 @@ function createPlugin() {
       toolImage: '圖片',
       toolTable: '表格',
       toolHr: '分隔線',
+      toolMore: '更多',
+      toolH4: '標題 4',
+      toolH5: '標題 5',
+      toolH6: '標題 6',
+      toolAlignLeft: '靠左對齊',
+      toolAlignCenter: '置中對齊',
+      toolAlignRight: '靠右對齊',
+      toolAlignJustify: '左右對齊',
+      toolHighlight: '螢光筆',
+      toolTextColor: '文字顏色',
+      toolColorClear: '預設顏色',
+      toolSuperscript: '上標',
+      toolSubscript: '下標',
+      toolClearFormatting: '清除格式',
+      tableMenuLabel: '表格操作',
+      tableAddRowBefore: '在上方新增列',
+      tableAddRowAfter: '在下方新增列',
+      tableAddColumnBefore: '在左側新增欄',
+      tableAddColumnAfter: '在右側新增欄',
+      tableDeleteRow: '刪除列',
+      tableDeleteColumn: '刪除欄',
+      tableDeleteTable: '刪除表格',
+      tableMergeCells: '合併儲存格',
+      tableSplitCell: '分割儲存格',
+      tableToggleHeaderRow: '切換標題列',
+      protectedFolderHint: '小老師資料夾：AI 不可修改',
+      aiOptimizeNote: 'AI 優化筆記',
+      aiOrganizeFolders: 'AI 整理資料夾',
+      aiMenuTitle: 'AI 優化',
+      aiActionProofread: '校對錯字',
+      aiActionStructure: '重排標題結構',
+      aiActionFormat: '修正格式',
+      aiActionSummary: '精簡摘要',
+      aiOptimizeTitle: '預覽 AI 建議',
+      aiOrganizeTitle: '預覽資料夾整理方案',
+      aiModelLabel: '模型：{model}',
+      aiApply: '套用',
+      aiCancel: '取消',
+      aiApplying: '套用中…',
+      aiFailed: 'AI 請求失敗',
+      aiUnavailable: '尚未設定 AI 模型。請先在對話視窗左下方選擇模型。',
+      aiProtectedTooltip: '小老師資料夾：AI 不可修改',
+      aiProtectedNotice: '這篇筆記在小老師保護資料夾中，AI 不可修改。',
+      aiNoChanges: '沒有建議的變更。',
+      aiPlanEmpty: '目前資料夾結構已合適，沒有建議的變更。',
+      aiSkipped: '已略過 {count} 項不安全的建議。',
+      aiApplyResult: '已套用：{applied}；略過：{skipped}；失敗：{failed}。',
+      aiCreateFolder: '建立資料夾：{path}',
+      aiMoveNote: '移動：{from} → {to}',
+      aiRenameNote: '重新命名：{from} → {to}',
+      aiDiffLabel: '建議的變更',
       toolUndo: '復原',
       toolRedo: '重做',
       boldPlaceholder: '粗體文字',
@@ -934,6 +1209,7 @@ function createPlugin() {
         searchBusy: false,
         searchError: null,
         conflict: null,
+        notesSettings: { ...DEFAULT_NOTES_SETTINGS },
       };
       const listeners = new Set();
       let disposed = false;
@@ -1099,10 +1375,11 @@ function createPlugin() {
       function scheduleSave(noteId) {
         saveTimerNoteId = noteId;
         if (saveTimer !== null) clearTimeout(saveTimer);
+        const delay = Math.max(300, Number(state.notesSettings?.autosaveMs) || SAVE_DELAY);
         saveTimer = setTimeout(() => {
           saveTimer = null;
           void saveNote(saveTimerNoteId);
-        }, SAVE_DELAY);
+        }, delay);
       }
 
       async function saveNote(noteId, forceBaseVersion) {
@@ -1269,15 +1546,26 @@ function createPlugin() {
           folder: folder === null ? null : folder,
           title: title || (seedText ? seedText.untitledNote : t('untitledNote')),
         });
+        const createdTitle = pathName(result.path).replace(/\.md$/i, '');
+        const template = renderNoteTemplate(state.notesSettings?.template || '', createdTitle);
+        let content = '';
+        let version = result.version;
+        let updatedAt = result.updatedAt;
+        if (template !== '') {
+          const written = await rpc.call('note.write', { path: result.path, content: template, baseVersion: result.version });
+          content = template;
+          version = written.version;
+          updatedAt = written.updatedAt ?? updatedAt;
+        }
         const note = {
           id: result.path,
           path: result.path,
-          title: pathName(result.path).replace(/\.md$/i, ''),
+          title: createdTitle,
           folderId: pathParent(result.path),
-          updatedAt: result.updatedAt,
-          bytes: 0,
-          content: '',
-          version: result.version,
+          updatedAt,
+          bytes: content === '' ? 0 : new TextEncoder().encode(content).length,
+          content,
+          version,
         };
         const expanded = expandPathAncestors(note.path, Object.assign({}, state.expanded));
         setState({
@@ -1528,6 +1816,7 @@ function createPlugin() {
           if (legacy !== null) await migrateLegacy(legacy);
           try {
             const settings = await rpc.call('settings.read', {});
+            setState({ notesSettings: normalizeNotesSettings(settings?.notes) });
             if (settings?.sync?.provider && settings.sync.provider !== 'off') {
               try {
                 await rpc.call('sync.now', { direction: 'pull' }, 60000);
@@ -1548,6 +1837,51 @@ function createPlugin() {
           }
         } catch (error) {
           setState({ loading: false, storageError: errorMessage(error) });
+        }
+      }
+
+      async function applyAiContent(noteId, content) {
+        const note = noteById(noteId);
+        if (note === null) throw new Error('Note is not loaded');
+        if (saveTimer !== null) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        try {
+          const result = await rpc.call('note.write', { path: noteId, content, baseVersion: note.version });
+          setState({
+            notes: state.notes.map((candidate) =>
+              candidate.id === noteId
+                ? Object.assign({}, candidate, {
+                    content,
+                    version: result.version,
+                    updatedAt: result.updatedAt,
+                    bytes: new TextEncoder().encode(content).length,
+                    revision: (candidate.revision || 0) + 1,
+                  })
+                : candidate,
+            ),
+            dirty: false,
+            saving: false,
+            saveError: null,
+            savedAt: Date.now(),
+            conflict: null,
+          });
+          return true;
+        } catch (error) {
+          if (error?.code === 'notebook/conflict') {
+            setState({
+              saving: false,
+              dirty: true,
+              saveError: 'conflict',
+              conflict: {
+                noteId,
+                diskContent: typeof error?.details?.content === 'string' ? error.details.content : note.content,
+                diskVersion: typeof error?.details?.version === 'string' ? error.details.version : note.version,
+              },
+            });
+          }
+          throw error;
         }
       }
 
@@ -1636,6 +1970,14 @@ function createPlugin() {
         syncNow: (direction) => rpc.call('sync.now', { direction: direction || 'both' }, 120000),
         indexStatus: () => rpc.call('index.status', {}),
         indexRebuild: () => rpc.call('index.rebuild', {}),
+        editorStatus: () => rpc.call('editor.status', {}),
+        checkEditorUpdate: () => rpc.call('editor.checkUpdate', {}),
+        aiInfo: () => rpc.call('ai.info', {}),
+        aiOptimize: (path, action) => rpc.call('ai.optimize', { path, action }, 180000),
+        aiOrganize: () => rpc.call('ai.organize', {}, 180000),
+        aiApplyOrganize: (actions) => rpc.call('ai.applyOrganize', { actions }, 120000),
+        applyAiContent,
+        refreshTree: () => refreshTree({ selectActive: true }),
         validateDir: (dir) => rpc.call('dir.validate', { dir }),
         pickDirectory: async () => {
           try {
@@ -1726,6 +2068,26 @@ function createPlugin() {
       panelLeftOpen: ['M4.2 5.4h15.6v13.2H4.2z', 'M9.4 5.4v13.2', 'M13.2 9.6l2.5 2.4-2.5 2.4'],
       undo: ['M8.2 6.8L4.2 10.8l4 4', 'M4.2 10.8h9.2a5 5 0 0 1 0 10h-2.6'],
       redo: ['M15.8 6.8l4 4-4 4', 'M19.8 10.8h-9.2a5 5 0 0 0 0 10h2.6'],
+      more: ['M6 12h.01', 'M12 12h.01', 'M18 12h.01'],
+      chevronDown: ['M6 9l6 6 6-6'],
+      highlight: ['M14.5 4.5l5 5-8.5 8.5H6v-5z', 'M12.5 6.5l5 5', 'M4 20h16'],
+      textColor: ['M7 17l5-11 5 11', 'M9 13h6', 'M4 20h16'],
+      alignLeft: ['M4 6h16', 'M4 10h10', 'M4 14h16', 'M4 18h10'],
+      alignCenter: ['M4 6h16', 'M7 10h10', 'M4 14h16', 'M7 18h10'],
+      alignRight: ['M4 6h16', 'M10 10h10', 'M4 14h16', 'M10 18h10'],
+      alignJustify: ['M4 6h16', 'M4 10h16', 'M4 14h16', 'M4 18h16'],
+      clearFormat: ['M6 5h12', 'M12 5v14', 'M8 19h8', 'M4 4l16 16'],
+      sparkles: [
+        'M11 4l1.6 4.4L17 10l-4.4 1.6L11 16l-1.6-4.4L5 10l4.4-1.6z',
+        'M18 15l.9 2.1 2.1.9-2.1.9L18 21l-.9-2.1-2.1-.9 2.1-.9z',
+        'M5 17l.7 1.6L7.3 19.3l-1.6.7L5 21.6l-.7-1.6L2.7 19.3l1.6-.7z',
+      ],
+      organize: [
+        'M3.5 7.5a2 2 0 0 1 2-2h3.4l1.9 2.1h7.7a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
+        'M12 11.2l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z',
+      ],
+      lock: ['M7.2 10.8V8a4.8 4.8 0 0 1 9.6 0v2.8', 'M5.6 10.8h12.8v8.6H5.6z', 'M12 14.2v2.4'],
+      check: ['M5 12.5l4.2 4.2L19 7'],
     };
 
     function Icon({ name, size, className }) {
@@ -2008,9 +2370,12 @@ function createPlugin() {
     }
 
     function notesInFolder(state, folderId) {
-      return state.notes
-        .filter((note) => note.folderId === folderId)
-        .sort((a, b) => b.updatedAt - a.updatedAt);
+      const notes = state.notes.filter((note) => note.folderId === folderId);
+      const sort = state.notesSettings?.sort || 'updated-desc';
+      if (sort === 'title-asc') return notes.sort((a, b) => a.title.localeCompare(b.title));
+      if (sort === 'title-desc') return notes.sort((a, b) => b.title.localeCompare(a.title));
+      if (sort === 'updated-asc') return notes.sort((a, b) => a.updatedAt - b.updatedAt);
+      return notes.sort((a, b) => b.updatedAt - a.updatedAt);
     }
 
     function folderPath(state, folderId) {
@@ -2089,6 +2454,7 @@ function createPlugin() {
 
       const noteRow = (note, depth) => {
         const active = state.activeNoteId === note.id;
+        const protectedNote = isProtectedPath(note.path);
         return h(
           'div',
           {
@@ -2096,9 +2462,12 @@ function createPlugin() {
             role: 'treeitem',
             tabIndex: 0,
             'aria-selected': active,
-            className: 'dsh-nb-row dsh-nb-noteRow' + (active ? ' isActive' : ''),
+            className: 'dsh-nb-row dsh-nb-noteRow' + (active ? ' isActive' : '') + (protectedNote ? ' isProtected' : ''),
             style: { paddingLeft: 6 + depth * 13 },
-            title: (note.title === '' ? t('untitledNote') : note.title) + ' — ' + t('moveHint'),
+            title:
+              (note.title === '' ? t('untitledNote') : note.title) +
+              ' — ' +
+              (protectedNote ? t('protectedFolderHint') : t('moveHint')),
             draggable: true,
             onClick: () => onSelectNote(note.id),
             onKeyDown: (event) => {
@@ -2116,6 +2485,7 @@ function createPlugin() {
             },
           },
           h('span', { className: 'dsh-nb-noteGlyph' }, h(Icon, { name: 'note', size: 14 })),
+          protectedNote ? h(Icon, { name: 'lock', size: 11, className: 'dsh-nb-lockGlyph' }) : null,
           h('span', { className: 'dsh-nb-rowLabel' }, note.title === '' ? t('untitledNote') : note.title),
           h(
             'span',
@@ -2136,6 +2506,7 @@ function createPlugin() {
       const folderRow = (folder, depth) => {
         const children = state.folders.filter((candidate) => candidate.parentId === folder.id).sort(compareNames);
         const notes = notesInFolder(state, folder.id);
+        const protectedFolder = isProtectedPath(folder.path);
         const open = state.expanded[folder.id] !== false;
         const active = state.activeFolderId === folder.id && state.activeNoteId === null;
         const renaming = renamingId === folder.id;
@@ -2153,8 +2524,10 @@ function createPlugin() {
                 className:
                   'dsh-nb-row' +
                   (active ? ' isActive' : '') +
-                  (dropTarget === folder.id ? ' isDrop' : ''),
+                  (dropTarget === folder.id ? ' isDrop' : '') +
+                  (protectedFolder ? ' isProtected' : ''),
                 style: { paddingLeft: 6 + depth * 13 },
+                title: protectedFolder ? t('protectedFolderHint') : undefined,
                 onClick: () => onSelectFolder(folder.id),
                 onKeyDown: (event) => {
                   if (event.target !== event.currentTarget) return;
@@ -2187,6 +2560,7 @@ function createPlugin() {
               h(Icon, { name: 'chevron', size: 13 }),
             ),
             h(Icon, { name: 'folder', size: 15, className: 'dsh-nb-folderGlyph' }),
+            protectedFolder ? h(Icon, { name: 'lock', size: 11, className: 'dsh-nb-lockGlyph' }) : null,
             renaming
               ? h(RenameInput, {
                   initial: folder.name,
@@ -2478,25 +2852,6 @@ function createPlugin() {
     /* Note editor                                                         */
     /* ------------------------------------------------------------------ */
 
-    /** TipTap is headless; every visible control is ours and follows DSH tokens. */
-    function createEditorExtensions(t) {
-      return [
-        StarterKit.configure({
-          heading: { levels: [1, 2, 3, 4, 5, 6] },
-          link: { openOnClick: false, autolink: true, linkOnPaste: true },
-        }),
-        TaskList,
-        TaskItem.configure({ nested: true }),
-        Table.configure({ resizable: false }),
-        TableRow,
-        TableHeader,
-        TableCell,
-        Image.configure({ inline: false, allowBase64: true }),
-        Placeholder.configure({ placeholder: t('editorPlaceholder') }),
-        Markdown,
-      ];
-    }
-
     function excerpt(content) {
       const line = String(content || '')
         .replace(/\r/g, '')
@@ -2685,14 +3040,334 @@ function createPlugin() {
       );
     }
 
+    const TEXT_COLORS = [
+      ['#dc2626', 'Red'],
+      ['#ea580c', 'Orange'],
+      ['#ca8a04', 'Amber'],
+      ['#16a34a', 'Green'],
+      ['#0891b2', 'Cyan'],
+      ['#2563eb', 'Blue'],
+      ['#7c3aed', 'Purple'],
+      ['#db2777', 'Pink'],
+      ['#64748b', 'Gray'],
+    ];
+
+    /**
+     * Portalled popup menu for the editor toolbar (More) and the table
+     * context menu. Closes on outside click, Escape, scroll or resize and
+     * restores focus to the owner control.
+     */
+    function EditorMenu({ label, style, owner, onClose, children }) {
+      const menuRef = React.useRef(null);
+      React.useEffect(() => {
+        const node = menuRef.current;
+        const previous = document.activeElement;
+        if (node !== null) {
+          const first = node.querySelector('button:not([disabled])');
+          if (first !== null) first.focus({ preventScroll: true });
+        }
+        const closeIfOutside = (event) => {
+          const target = event.target;
+          if (!(target instanceof Node)) return;
+          if (node !== null && node.contains(target)) return;
+          if (owner && target instanceof Element && target.closest(`[data-menu-owner="${owner}"]`) !== null) return;
+          onClose();
+        };
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        };
+        document.addEventListener('mousedown', closeIfOutside, true);
+        document.addEventListener('keydown', onKeyDown, true);
+        window.addEventListener('resize', onClose);
+        window.addEventListener('scroll', onClose, true);
+        return () => {
+          document.removeEventListener('mousedown', closeIfOutside, true);
+          document.removeEventListener('keydown', onKeyDown, true);
+          window.removeEventListener('resize', onClose);
+          window.removeEventListener('scroll', onClose, true);
+          const current = document.activeElement;
+          if (
+            previous !== null &&
+            typeof previous.focus === 'function' &&
+            document.contains(previous) &&
+            current !== null &&
+            node !== null &&
+            node.contains(current)
+          ) {
+            previous.focus({ preventScroll: true });
+          }
+        };
+      }, [onClose, owner]);
+      return createPortal(
+        h('div', { ref: menuRef, className: 'dsh-nb-menu', role: 'menu', 'aria-label': label, style }, children),
+        document.body,
+      );
+    }
+
+    function EditorMenuItem({ icon, glyph, label, active, disabled, onClick }) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: active === undefined ? 'menuitem' : 'menuitemcheckbox',
+          'aria-checked': active === undefined ? undefined : active === true,
+          className: 'dsh-nb-menuItem' + (active === true ? ' isOn' : ''),
+          disabled,
+          onClick,
+        },
+        glyph !== undefined
+          ? h('span', { className: 'dsh-nb-menuGlyph', 'aria-hidden': 'true' }, glyph)
+          : icon !== undefined
+            ? h(Icon, { name: icon, size: 15 })
+            : null,
+        h('span', { className: 'dsh-nb-menuLabelText' }, label),
+        active === true ? h(Icon, { name: 'check', size: 14, className: 'dsh-nb-menuCheck' }) : null,
+      );
+    }
+
+    /** Line-based diff (LCS) used by the AI note-optimisation preview. */
+    function diffLines(before, after) {
+      const a = String(before ?? '').replace(/\r\n/g, '\n').split('\n');
+      const b = String(after ?? '').replace(/\r\n/g, '\n').split('\n');
+      let start = 0;
+      while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+      let endA = a.length;
+      let endB = b.length;
+      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+        endA -= 1;
+        endB -= 1;
+      }
+      const midA = a.slice(start, endA);
+      const midB = b.slice(start, endB);
+      const ops = [];
+      if (midA.length * midB.length > 1500000) {
+        for (const line of midA) ops.push({ type: 'del', text: line });
+        for (const line of midB) ops.push({ type: 'add', text: line });
+      } else {
+        const cols = midB.length + 1;
+        const dp = new Uint32Array((midA.length + 1) * cols);
+        for (let i = midA.length - 1; i >= 0; i -= 1) {
+          for (let j = midB.length - 1; j >= 0; j -= 1) {
+            dp[i * cols + j] =
+              midA[i] === midB[j]
+                ? dp[(i + 1) * cols + j + 1] + 1
+                : Math.max(dp[(i + 1) * cols + j], dp[i * cols + j + 1]);
+          }
+        }
+        let i = 0;
+        let j = 0;
+        while (i < midA.length && j < midB.length) {
+          if (midA[i] === midB[j]) {
+            ops.push({ type: 'same', text: midA[i] });
+            i += 1;
+            j += 1;
+          } else if (dp[(i + 1) * cols + j] >= dp[i * cols + j + 1]) {
+            ops.push({ type: 'del', text: midA[i] });
+            i += 1;
+          } else {
+            ops.push({ type: 'add', text: midB[j] });
+            j += 1;
+          }
+        }
+        while (i < midA.length) {
+          ops.push({ type: 'del', text: midA[i] });
+          i += 1;
+        }
+        while (j < midB.length) {
+          ops.push({ type: 'add', text: midB[j] });
+          j += 1;
+        }
+      }
+      const result = [];
+      for (let i = 0; i < start; i += 1) result.push({ type: 'same', text: a[i] });
+      for (const op of ops) result.push(op);
+      for (let i = endA; i < a.length; i += 1) result.push({ type: 'same', text: a[i] });
+      return result;
+    }
+
+    /** Modal shell for AI previews: focus trap, Escape and backdrop close. */
+    function AiModal({ t, title, onClose, busy, children, footer }) {
+      const dialogRef = React.useRef(null);
+      const previousFocus = React.useRef(null);
+      const busyRef = React.useRef(busy);
+      const closeRef = React.useRef(onClose);
+      busyRef.current = busy;
+      closeRef.current = onClose;
+      React.useEffect(() => {
+        previousFocus.current = document.activeElement;
+        const node = dialogRef.current;
+        if (node !== null) {
+          const first = node.querySelector('button:not([disabled])');
+          if (first !== null) first.focus({ preventScroll: true });
+        }
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!busyRef.current) closeRef.current();
+            return;
+          }
+          if (event.key !== 'Tab' || node === null) return;
+          const focusable = Array.from(node.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'));
+          if (focusable.length === 0) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        };
+        document.addEventListener('keydown', onKeyDown, true);
+        return () => {
+          document.removeEventListener('keydown', onKeyDown, true);
+          const previous = previousFocus.current;
+          if (previous !== null && typeof previous.focus === 'function' && document.contains(previous)) {
+            previous.focus({ preventScroll: true });
+          }
+        };
+      }, []);
+      return createPortal(
+        h(
+          'div',
+          {
+            className: 'dsh-nb-aiOverlay',
+            onMouseDown: (event) => {
+              if (event.target === event.currentTarget && !busyRef.current) closeRef.current();
+            },
+          },
+          h(
+            'div',
+            {
+              ref: dialogRef,
+              className: 'dsh-nb-aiDialog',
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-labelledby': 'dsh-nb-ai-title',
+            },
+            h(
+              'header',
+              { className: 'dsh-nb-aiHead' },
+              h('h2', { id: 'dsh-nb-ai-title', className: 'dsh-nb-aiTitle' }, title),
+              h(IconButton, { label: t('aiCancel'), icon: 'close', size: 16, disabled: busy, onClick: onClose }),
+            ),
+            h('div', { className: 'dsh-nb-aiBody' }, children),
+            h('footer', { className: 'dsh-nb-aiFoot' }, footer),
+          ),
+        ),
+        document.body,
+      );
+    }
+
+    function AiOptimizeDialog({ t, preview, onCancel, onApply, busy, error }) {
+      const rows = React.useMemo(() => diffLines(preview.original, preview.markdown), [preview.original, preview.markdown]);
+      const actionLabels = {
+        proofread: 'aiActionProofread',
+        structure: 'aiActionStructure',
+        format: 'aiActionFormat',
+        summary: 'aiActionSummary',
+      };
+      return h(AiModal, {
+        t,
+        title: t('aiOptimizeTitle'),
+        onClose: onCancel,
+        busy,
+        children: [
+          h(
+            'div',
+            { key: 'meta', className: 'dsh-nb-aiMeta' },
+            h('span', null, t('aiModelLabel', { model: preview.model || '—' })),
+            h('span', { className: 'dsh-nb-aiBadge' }, t(actionLabels[preview.action] || 'aiOptimizeNote')),
+          ),
+          h(
+            'div',
+            { key: 'diff', className: 'dsh-nb-diff', role: 'region', 'aria-label': t('aiDiffLabel') },
+            rows.map((row, index) =>
+              h(
+                'div',
+                {
+                  key: index,
+                  className: 'dsh-nb-diffLine' + (row.type === 'add' ? ' isAdd' : row.type === 'del' ? ' isDel' : ''),
+                },
+                h('span', { className: 'dsh-nb-diffSign', 'aria-hidden': 'true' }, row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' '),
+                h('span', { className: 'dsh-nb-diffText' }, row.text === '' ? ' ' : row.text),
+              ),
+            ),
+          ),
+          error === null ? null : h('p', { key: 'err', className: 'dsh-nb-validation isBad', role: 'alert' }, error),
+        ],
+        footer: [
+          h('button', { key: 'cancel', type: 'button', className: 'dsh-nb-btn', disabled: busy, onClick: onCancel }, t('aiCancel')),
+          h(
+            'button',
+            { key: 'apply', type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', disabled: busy, onClick: onApply },
+            busy ? t('aiApplying') : t('aiApply'),
+          ),
+        ],
+      });
+    }
+
+    function AiOrganizeDialog({ t, preview, onCancel, onApply, busy, error }) {
+      const actions = Array.isArray(preview.actions) ? preview.actions : [];
+      const formatAction = (action) => {
+        if (action.type === 'create-folder') return t('aiCreateFolder', { path: action.path });
+        if (action.type === 'move-note') return t('aiMoveNote', { from: action.from, to: action.to });
+        if (action.type === 'rename-note') return t('aiRenameNote', { from: action.from, to: action.to });
+        return JSON.stringify(action);
+      };
+      return h(AiModal, {
+        t,
+        title: t('aiOrganizeTitle'),
+        onClose: onCancel,
+        busy,
+        children: [
+          h('div', { key: 'meta', className: 'dsh-nb-aiMeta' }, h('span', null, t('aiModelLabel', { model: preview.model || '—' }))),
+          preview.summary ? h('p', { key: 'summary', className: 'dsh-nb-aiSummary' }, preview.summary) : null,
+          actions.length === 0
+            ? h('p', { key: 'empty', className: 'dsh-nb-hint' }, t('aiPlanEmpty'))
+            : h(
+                'ol',
+                { key: 'actions', className: 'dsh-nb-aiPlanList' },
+                actions.map((action, index) => h('li', { key: index }, formatAction(action))),
+              ),
+          Array.isArray(preview.skipped) && preview.skipped.length > 0
+            ? h('p', { key: 'skipped', className: 'dsh-nb-hint' }, t('aiSkipped', { count: preview.skipped.length }))
+            : null,
+          error === null ? null : h('p', { key: 'err', className: 'dsh-nb-validation isBad', role: 'alert' }, error),
+        ],
+        footer: [
+          h('button', { key: 'cancel', type: 'button', className: 'dsh-nb-btn', disabled: busy, onClick: onCancel }, t('aiCancel')),
+          h(
+            'button',
+            { key: 'apply', type: 'button', className: 'dsh-nb-btn dsh-nb-btn-primary', disabled: busy || actions.length === 0, onClick: onApply },
+            busy ? t('aiApplying') : t('aiApply'),
+          ),
+        ],
+      });
+    }
+
     function NoteEditor(props) {
       const { note, store, t, state, autoFocusTitle, onNotice, onDelete, onTitleFocused, onSaveNow } = props;
+      const notesSettings = state.notesSettings || DEFAULT_NOTES_SETTINGS;
       const [titleDraft, setTitleDraft] = React.useState(note.title);
-      const [mode, setMode] = React.useState('wysiwyg');
+      const [mode, setMode] = React.useState(notesSettings.defaultMode === 'markdown' ? 'markdown' : 'wysiwyg');
       const [markdownDraft, setMarkdownDraft] = React.useState(note.content);
       const [dialog, setDialog] = React.useState(null);
       const [version, setVersion] = React.useState(0);
       const [fullscreen, setFullscreen] = React.useState(false);
+      const [moreMenu, setMoreMenu] = React.useState(null);
+      const [tableMenu, setTableMenu] = React.useState(null);
+      const [aiInfo, setAiInfo] = React.useState(null);
+      const [aiMenu, setAiMenu] = React.useState(null);
+      const [aiBusy, setAiBusy] = React.useState(null);
+      const [aiPreview, setAiPreview] = React.useState(null);
+      const [aiError, setAiError] = React.useState(null);
       const titleRef = React.useRef(null);
       const hostRef = React.useRef(null);
       const sourceRef = React.useRef(null);
@@ -2774,6 +3449,19 @@ function createPlugin() {
         document.addEventListener('fullscreenchange', handle);
         return () => document.removeEventListener('fullscreenchange', handle);
       }, []);
+
+      React.useEffect(() => {
+        let alive = true;
+        store
+          .aiInfo()
+          .then((info) => {
+            if (alive) setAiInfo(info);
+          })
+          .catch(() => {});
+        return () => {
+          alive = false;
+        };
+      }, [store]);
 
       const focusEditor = () => {
         if (editor) editor.commands.focus('end');
@@ -2938,9 +3626,256 @@ function createPlugin() {
           onClick,
         });
 
+      const closeMenus = React.useCallback(() => {
+        setMoreMenu(null);
+        setTableMenu(null);
+      }, []);
+
+      const runMenuAction = (action) => {
+        setMoreMenu(null);
+        setTableMenu(null);
+        action();
+      };
+
+      const toggleMoreMenu = (event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const width = 232;
+        const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+        const below = rect.bottom + 6;
+        const top = below + 440 <= window.innerHeight ? below : Math.max(8, rect.top - 440);
+        setTableMenu(null);
+        setMoreMenu((current) => (current === null ? { left, top } : null));
+      };
+
+      const openTableMenu = (event) => {
+        if (mode !== 'wysiwyg' || editor === null) return;
+        const target = event.target;
+        if (!(target instanceof Element) || target.closest('td, th') === null) return;
+        event.preventDefault();
+        const coords = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (coords) editor.chain().focus().setTextSelection(coords.pos).run();
+        setMoreMenu(null);
+        setTableMenu({
+          left: Math.max(8, Math.min(event.clientX, window.innerWidth - 240)),
+          top: Math.max(8, Math.min(event.clientY, window.innerHeight - 400)),
+        });
+      };
+
+      const attrActive = (attrs) => (editor ? editor.isActive(attrs) : false);
+      const colorActive = (value) => {
+        if (!editor) return false;
+        const stored = editor.getAttributes('textStyle')?.color;
+        return typeof stored === 'string' && stored.toLowerCase() === value.toLowerCase();
+      };
+
+      const moreMenuItems = [
+        h(EditorMenuItem, { key: 'h4', glyph: 'H4', label: t('toolH4'), active: active('heading', { level: 4 }), onClick: () => runMenuAction(() => chain((c) => c.toggleHeading({ level: 4 }))) }),
+        h(EditorMenuItem, { key: 'h5', glyph: 'H5', label: t('toolH5'), active: active('heading', { level: 5 }), onClick: () => runMenuAction(() => chain((c) => c.toggleHeading({ level: 5 }))) }),
+        h(EditorMenuItem, { key: 'h6', glyph: 'H6', label: t('toolH6'), active: active('heading', { level: 6 }), onClick: () => runMenuAction(() => chain((c) => c.toggleHeading({ level: 6 }))) }),
+        h('span', { key: 'more-sep-1', className: 'dsh-nb-menuSep', role: 'separator' }),
+        h(EditorMenuItem, { key: 'align-left', icon: 'alignLeft', label: t('toolAlignLeft'), active: attrActive({ textAlign: 'left' }), onClick: () => runMenuAction(() => chain((c) => c.toggleTextAlign('left'))) }),
+        h(EditorMenuItem, { key: 'align-center', icon: 'alignCenter', label: t('toolAlignCenter'), active: attrActive({ textAlign: 'center' }), onClick: () => runMenuAction(() => chain((c) => c.toggleTextAlign('center'))) }),
+        h(EditorMenuItem, { key: 'align-right', icon: 'alignRight', label: t('toolAlignRight'), active: attrActive({ textAlign: 'right' }), onClick: () => runMenuAction(() => chain((c) => c.toggleTextAlign('right'))) }),
+        h(EditorMenuItem, { key: 'align-justify', icon: 'alignJustify', label: t('toolAlignJustify'), active: attrActive({ textAlign: 'justify' }), onClick: () => runMenuAction(() => chain((c) => c.toggleTextAlign('justify'))) }),
+        h('span', { key: 'more-sep-2', className: 'dsh-nb-menuSep', role: 'separator' }),
+        h(EditorMenuItem, { key: 'highlight', icon: 'highlight', label: t('toolHighlight'), active: active('highlight'), onClick: () => runMenuAction(() => chain((c) => c.toggleHighlight())) }),
+        h(
+          'div',
+          { key: 'colors', className: 'dsh-nb-menuColorBlock' },
+          h('div', { className: 'dsh-nb-menuSubLabel' }, t('toolTextColor')),
+          h(
+            'div',
+            { className: 'dsh-nb-swatches' },
+            TEXT_COLORS.map(([hex]) =>
+              h('button', {
+                key: hex,
+                type: 'button',
+                role: 'menuitemradio',
+                'aria-checked': colorActive(hex),
+                'aria-label': t('toolTextColor') + ' ' + hex,
+                className: 'dsh-nb-swatch' + (colorActive(hex) ? ' isOn' : ''),
+                style: { background: hex },
+                onClick: () => runMenuAction(() => chain((c) => c.setColor(hex))),
+              }),
+            ),
+          ),
+          h('button', { type: 'button', className: 'dsh-nb-menuReset', onClick: () => runMenuAction(() => chain((c) => c.unsetColor())) }, t('toolColorClear')),
+        ),
+        h(EditorMenuItem, { key: 'superscript', glyph: 'x²', label: t('toolSuperscript'), active: active('superscript'), onClick: () => runMenuAction(() => chain((c) => c.toggleSuperscript())) }),
+        h(EditorMenuItem, { key: 'subscript', glyph: 'x₂', label: t('toolSubscript'), active: active('subscript'), onClick: () => runMenuAction(() => chain((c) => c.toggleSubscript())) }),
+        h('span', { key: 'more-sep-3', className: 'dsh-nb-menuSep', role: 'separator' }),
+        h(EditorMenuItem, { key: 'clear-format', icon: 'clearFormat', label: t('toolClearFormatting'), onClick: () => runMenuAction(() => chain((c) => c.clearNodes().unsetAllMarks())) }),
+      ];
+
+      const tableMenuItems = [
+        h(EditorMenuItem, { key: 'row-before', icon: 'table', label: t('tableAddRowBefore'), onClick: () => runMenuAction(() => chain((c) => c.addRowBefore())) }),
+        h(EditorMenuItem, { key: 'row-after', icon: 'table', label: t('tableAddRowAfter'), onClick: () => runMenuAction(() => chain((c) => c.addRowAfter())) }),
+        h('span', { key: 'table-sep-1', className: 'dsh-nb-menuSep', role: 'separator' }),
+        h(EditorMenuItem, { key: 'col-before', icon: 'table', label: t('tableAddColumnBefore'), onClick: () => runMenuAction(() => chain((c) => c.addColumnBefore())) }),
+        h(EditorMenuItem, { key: 'col-after', icon: 'table', label: t('tableAddColumnAfter'), onClick: () => runMenuAction(() => chain((c) => c.addColumnAfter())) }),
+        h('span', { key: 'table-sep-2', className: 'dsh-nb-menuSep', role: 'separator' }),
+        h(EditorMenuItem, { key: 'del-row', icon: 'trash', label: t('tableDeleteRow'), onClick: () => runMenuAction(() => chain((c) => c.deleteRow())) }),
+        h(EditorMenuItem, { key: 'del-col', icon: 'trash', label: t('tableDeleteColumn'), onClick: () => runMenuAction(() => chain((c) => c.deleteColumn())) }),
+        h(EditorMenuItem, { key: 'del-table', icon: 'trash', label: t('tableDeleteTable'), onClick: () => runMenuAction(() => chain((c) => c.deleteTable())) }),
+        h('span', { key: 'table-sep-3', className: 'dsh-nb-menuSep', role: 'separator' }),
+        h(EditorMenuItem, { key: 'merge', icon: 'table', label: t('tableMergeCells'), disabled: editor ? !editor.can().mergeCells() : true, onClick: () => runMenuAction(() => chain((c) => c.mergeCells())) }),
+        h(EditorMenuItem, { key: 'split', icon: 'table', label: t('tableSplitCell'), disabled: editor ? !editor.can().splitCell() : true, onClick: () => runMenuAction(() => chain((c) => c.splitCell())) }),
+        h(EditorMenuItem, { key: 'header-row', icon: 'table', label: t('tableToggleHeaderRow'), active: editor ? editor.isActive('tableHeader') : false, onClick: () => runMenuAction(() => chain((c) => c.toggleHeaderRow())) }),
+      ];
+
+      const noteProtected = isProtectedPath(note.path);
+      const aiReady = aiInfo?.available === true;
+      const aiUnavailableText = aiInfo?.error || t('aiUnavailable');
+      const closeAiMenu = React.useCallback(() => setAiMenu(null), []);
+
+      const toggleAiMenu = (event) => {
+        if (noteProtected || aiBusy !== null) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const width = 224;
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 230));
+        const open = (info) => {
+          if (!info || info.available !== true) {
+            onNotice(info?.error || t('aiUnavailable'));
+            return;
+          }
+          setMoreMenu(null);
+          setTableMenu(null);
+          setAiMenu((current) => (current === null ? { left, top } : null));
+        };
+        if (aiReady) {
+          open(aiInfo);
+          return;
+        }
+        store
+          .aiInfo()
+          .then((info) => {
+            setAiInfo(info);
+            open(info);
+          })
+          .catch(() => open(null));
+      };
+
+      const runAiOptimize = async (action) => {
+        if (aiBusy !== null) return;
+        setAiMenu(null);
+        if (!aiReady || noteProtected) {
+          onNotice(noteProtected ? t('aiProtectedNotice') : aiUnavailableText);
+          return;
+        }
+        setAiBusy(action);
+        setAiError(null);
+        try {
+          const result = await store.aiOptimize(note.path, action);
+          setAiPreview({ kind: 'optimize', action: result.action, markdown: result.markdown, model: result.model, original: note.content });
+        } catch (error) {
+          onNotice(t('aiFailed') + ': ' + errorMessage(error));
+        } finally {
+          setAiBusy(null);
+        }
+      };
+
+      const runAiOrganize = async () => {
+        if (aiBusy !== null) return;
+        let info = aiInfo;
+        if (!info || info.available !== true) {
+          try {
+            info = await store.aiInfo();
+            setAiInfo(info);
+          } catch (error) {
+            info = null;
+          }
+        }
+        if (!info || info.available !== true) {
+          onNotice(info?.error || t('aiUnavailable'));
+          return;
+        }
+        setAiBusy('organize');
+        setAiError(null);
+        try {
+          const plan = await store.aiOrganize();
+          setAiPreview({
+            kind: 'organize',
+            actions: plan.actions || [],
+            skipped: plan.skipped || [],
+            summary: plan.summary || '',
+            model: plan.model || '',
+          });
+        } catch (error) {
+          onNotice(t('aiFailed') + ': ' + errorMessage(error));
+        } finally {
+          setAiBusy(null);
+        }
+      };
+
+      const applyAiOptimize = async () => {
+        if (aiPreview?.kind !== 'optimize' || aiBusy !== null) return;
+        if (note.content !== aiPreview.original) {
+          setAiError(t('aiStalePreview'));
+          return;
+        }
+        setAiBusy('apply');
+        setAiError(null);
+        try {
+          await store.applyAiContent(note.id, aiPreview.markdown);
+          setAiPreview(null);
+          onNotice(t('aiApplied'));
+        } catch (error) {
+          setAiError(errorMessage(error));
+        } finally {
+          setAiBusy(null);
+        }
+      };
+
+      const applyAiOrganize = async () => {
+        if (aiPreview?.kind !== 'organize' || aiBusy !== null) return;
+        const before = note.id;
+        setAiBusy('apply');
+        setAiError(null);
+        try {
+          const result = await store.aiApplyOrganize(aiPreview.actions);
+          setAiPreview(null);
+          await store.refreshTree();
+          const moved = (result.applied || []).find((item) => item.from === before);
+          if (moved && moved.path && moved.path !== before) {
+            try {
+              await store.selectNote(moved.path);
+            } catch (error) {
+              /* selection is optional */
+            }
+          }
+          onNotice(
+            t('aiApplyResult', {
+              applied: (result.applied || []).length,
+              skipped: (result.skipped || []).length,
+              failed: (result.errors || []).length,
+            }),
+          );
+        } catch (error) {
+          setAiError(errorMessage(error));
+        } finally {
+          setAiBusy(null);
+        }
+      };
+
+      const aiMenuItems = [
+        h(EditorMenuItem, { key: 'proofread', icon: 'sparkles', label: t('aiActionProofread'), onClick: () => void runAiOptimize('proofread') }),
+        h(EditorMenuItem, { key: 'structure', icon: 'sparkles', label: t('aiActionStructure'), onClick: () => void runAiOptimize('structure') }),
+        h(EditorMenuItem, { key: 'format', icon: 'sparkles', label: t('aiActionFormat'), onClick: () => void runAiOptimize('format') }),
+        h(EditorMenuItem, { key: 'summary', icon: 'sparkles', label: t('aiActionSummary'), onClick: () => void runAiOptimize('summary') }),
+      ];
+
       return h(
         'div',
-        { className: 'dsh-nb-editor', ref: hostRef, 'aria-label': t('editorLabel') },
+        {
+          className: 'dsh-nb-editor',
+          ref: hostRef,
+          'aria-label': t('editorLabel'),
+          style: {
+            '--dsh-nb-editor-font-size': notesSettings.fontSize + 'px',
+            '--dsh-nb-editor-line-width': notesSettings.lineWidth + 'px',
+          },
+        },
         h(
           'header',
           { className: 'dsh-nb-editorHead' },
@@ -2961,6 +3896,30 @@ function createPlugin() {
               }
             },
           }),
+          h(
+            'div',
+            { className: 'dsh-nb-aiActions' },
+            h(
+              'span',
+              { 'data-menu-owner': 'ai', className: 'dsh-nb-aiWrap' },
+              h(IconButton, {
+                label: noteProtected ? t('aiProtectedTooltip') : aiReady ? t('aiOptimizeNote') : aiUnavailableText,
+                icon: 'sparkles',
+                size: 15,
+                className: 'dsh-nb-aiBtn',
+                disabled: noteProtected || aiBusy !== null,
+                onClick: toggleAiMenu,
+              }),
+            ),
+            h(IconButton, {
+              label: aiReady ? t('aiOrganizeFolders') : aiUnavailableText,
+              icon: 'organize',
+              size: 15,
+              className: 'dsh-nb-aiBtn',
+              disabled: aiBusy !== null,
+              onClick: () => void runAiOrganize(),
+            }),
+          ),
           h(
             'div',
             { className: 'dsh-nb-editorMeta' },
@@ -3040,6 +3999,11 @@ function createPlugin() {
                 tool('fullscreen', fullscreen ? 'toolExitFullscreen' : 'toolFullscreen', fullscreen ? 'fullscreenExit' : 'fullscreen', toggleFullscreen, {
                   active: fullscreen,
                 }),
+                h(
+                  'span',
+                  { key: 'more', 'data-menu-owner': 'more', className: 'dsh-nb-moreWrap' },
+                  tool('more', 'toolMore', 'more', toggleMoreMenu, { active: moreMenu !== null }),
+                ),
               ),
               h(
                 TipButton,
@@ -3050,7 +4014,6 @@ function createPlugin() {
                   onClick: showSource,
                 },
                 h(Icon, { name: 'code', size: 14 }),
-                h('span', null, t('viewSource')),
               ),
             )
           : h(
@@ -3094,7 +4057,7 @@ function createPlugin() {
           { className: 'dsh-nb-editorBody' },
           h(
             'div',
-            { className: 'dsh-nb-tiptapHost', style: mode === 'markdown' ? { display: 'none' } : undefined },
+            { className: 'dsh-nb-tiptapHost', style: mode === 'markdown' ? { display: 'none' } : undefined, onContextMenu: openTableMenu },
             editor === null ? null : h(EditorContent, { editor }),
           ),
           mode === 'markdown'
@@ -3134,6 +4097,64 @@ function createPlugin() {
               onCancel: () => setDialog(null),
               onConfirm: applyDialog,
             }),
+        moreMenu === null
+          ? null
+          : h(
+              EditorMenu,
+              {
+                label: t('toolMore'),
+                owner: 'more',
+                onClose: closeMenus,
+                style: { left: moreMenu.left + 'px', top: moreMenu.top + 'px', width: '232px' },
+              },
+              moreMenuItems,
+            ),
+        tableMenu === null
+          ? null
+          : h(
+              EditorMenu,
+              {
+                label: t('tableMenuLabel'),
+                onClose: closeMenus,
+                style: { left: tableMenu.left + 'px', top: tableMenu.top + 'px', width: '220px' },
+              },
+              tableMenuItems,
+            ),
+        aiMenu === null
+          ? null
+          : h(
+              EditorMenu,
+              {
+                label: t('aiMenuTitle'),
+                owner: 'ai',
+                onClose: closeAiMenu,
+                style: { left: aiMenu.left + 'px', top: aiMenu.top + 'px', width: '224px' },
+              },
+              aiMenuItems,
+            ),
+        aiPreview === null
+          ? null
+          : aiPreview.kind === 'optimize'
+            ? h(AiOptimizeDialog, {
+                t,
+                preview: aiPreview,
+                onCancel: () => {
+                  if (aiBusy === null) setAiPreview(null);
+                },
+                onApply: () => void applyAiOptimize(),
+                busy: aiBusy !== null,
+                error: aiError,
+              })
+            : h(AiOrganizeDialog, {
+                t,
+                preview: aiPreview,
+                onCancel: () => {
+                  if (aiBusy === null) setAiPreview(null);
+                },
+                onApply: () => void applyAiOrganize(),
+                busy: aiBusy !== null,
+                error: aiError,
+              }),
       );
     }
 
@@ -3291,6 +4312,7 @@ function createPlugin() {
 
     const SETTINGS_TABS = [
       { id: 'local', label: 'settingsTabLocal' },
+      { id: 'notes', label: 'settingsTabNotes' },
       { id: 'google', label: 'settingsTabGoogle' },
       { id: 'github', label: 'settingsTabGithub' },
       { id: 'webdav', label: 'settingsTabWebdav' },
@@ -3318,6 +4340,11 @@ function createPlugin() {
       const [savedSync, setSavedSync] = React.useState(null);
       const [search, setSearch] = React.useState(null);
       const [savedSearch, setSavedSearch] = React.useState(null);
+      const [notes, setNotes] = React.useState(null);
+      const [savedNotes, setSavedNotes] = React.useState(null);
+      const [editorInfo, setEditorInfo] = React.useState(null);
+      const [updateBusy, setUpdateBusy] = React.useState(false);
+      const [updateError, setUpdateError] = React.useState(null);
       const [indexStatus, setIndexStatus] = React.useState(null);
       const [indexBusy, setIndexBusy] = React.useState(false);
       const [secretInputs, setSecretInputs] = React.useState({});
@@ -3344,10 +4371,11 @@ function createPlugin() {
           : baseDir;
       const syncDirty = sync !== null && savedSync !== null && JSON.stringify(sync) !== JSON.stringify(savedSync);
       const searchDirty = search !== null && savedSearch !== null && JSON.stringify(search) !== JSON.stringify(savedSearch);
+      const notesDirty = notes !== null && savedNotes !== null && JSON.stringify(notes) !== JSON.stringify(savedNotes);
       const secretDirty = Object.values(secretInputs).some((fields) =>
         Object.values(fields ?? {}).some((value) => typeof value === 'string' && value.trim() !== ''),
       );
-      const dirty = settings !== null && (effectiveDir !== savedDir || syncDirty || searchDirty || secretDirty);
+      const dirty = settings !== null && (effectiveDir !== savedDir || syncDirty || searchDirty || notesDirty || secretDirty);
 
       const runValidate = async (value) => {
         const candidate = value === undefined ? effectiveDir : value;
@@ -3384,7 +4412,11 @@ function createPlugin() {
             setSavedSync(data.sync);
             setSearch(data.search);
             setSavedSearch(data.search);
+            const loadedNotes = normalizeNotesSettings(data.notes);
+            setNotes(loadedNotes);
+            setSavedNotes(loadedNotes);
             void store.indexStatus().then(setIndexStatus).catch(() => {});
+            void store.editorStatus().then(setEditorInfo).catch(() => {});
             setDir(initial);
             setSavedDir(initial);
             setLoading(false);
@@ -3495,6 +4527,7 @@ function createPlugin() {
             local: { dir: effectiveDir },
             sync,
             search,
+            notes,
             secrets: secretInputs,
           });
           setSavedDir(next.local.dir);
@@ -3503,6 +4536,9 @@ function createPlugin() {
           setSavedSync(next.sync);
           setSearch(next.search);
           setSavedSearch(next.search);
+          const savedNotesNext = normalizeNotesSettings(next.notes);
+          setNotes(savedNotesNext);
+          setSavedNotes(savedNotesNext);
           setSecretInputs({});
           if (onApplied) onApplied();
           onClose();
@@ -3982,6 +5018,149 @@ function createPlugin() {
         );
       };
 
+      const updateNotes = (patch) =>
+        setNotes((previous) => ({ ...(previous || DEFAULT_NOTES_SETTINGS), ...patch }));
+      const runUpdateCheck = async () => {
+        setUpdateBusy(true);
+        setUpdateError(null);
+        try {
+          const result = await store.checkEditorUpdate();
+          setEditorInfo((previous) => ({
+            ...(previous || {}),
+            tiptap: result.current || previous?.tiptap || '',
+            latestTiptap: result.latest,
+            updateAvailable: result.updateAvailable,
+            checkedAt: result.checkedAt,
+          }));
+          if (result.error) setUpdateError(result.error);
+        } catch (error) {
+          setUpdateError(errorMessage(error));
+        } finally {
+          setUpdateBusy(false);
+        }
+      };
+      const numberField = (label, value, min, max, step, onChange) =>
+        h(
+          'label',
+          { className: 'dsh-nb-field' },
+          h('span', { className: 'dsh-nb-fieldLabel' }, label),
+          h('input', {
+            type: 'number',
+            className: 'dsh-nb-settingsInput dsh-nb-numberInput',
+            min,
+            max,
+            step,
+            value: value === undefined || value === null ? '' : value,
+            onChange: (event) => {
+              const next = Number(event.target.value);
+              if (Number.isFinite(next)) onChange(next);
+            },
+          }),
+        );
+      const updateStatus = () => {
+        if (updateError !== null) return t('settingsUpdateCheckFailed', { error: updateError });
+        if (editorInfo === null || editorInfo.updateAvailable === null || editorInfo.updateAvailable === undefined) {
+          return t('settingsAboutNotChecked');
+        }
+        if (editorInfo.updateAvailable === true) return t('settingsAboutUpdateAvailable', { version: editorInfo.latestTiptap || '' });
+        return t('settingsAboutUpToDate');
+      };
+      const notesPanel = settings === null ? null : h(
+        'div',
+        { className: 'dsh-nb-settingsPanel' },
+        h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsNotesHeading')),
+        h(
+          'div',
+          { className: 'dsh-nb-field' },
+          h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsDefaultMode')),
+          h(
+            'select',
+            {
+              className: 'dsh-nb-settingsInput',
+              value: notes?.defaultMode || 'wysiwyg',
+              onChange: (event) => updateNotes({ defaultMode: event.target.value }),
+            },
+            h('option', { value: 'wysiwyg' }, t('settingsModeWysiwyg')),
+            h('option', { value: 'markdown' }, t('settingsModeMarkdown')),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'dsh-nb-settingsGrid' },
+          numberField(t('settingsFontSize'), notes?.fontSize, 12, 24, 1, (value) => updateNotes({ fontSize: value })),
+          numberField(t('settingsLineWidth'), notes?.lineWidth, 480, 1200, 10, (value) => updateNotes({ lineWidth: value })),
+        ),
+        h(
+          'div',
+          { className: 'dsh-nb-settingsGrid' },
+          numberField(t('settingsAutosaveMs'), notes?.autosaveMs, 300, 5000, 50, (value) => updateNotes({ autosaveMs: value })),
+          h(
+            'label',
+            { className: 'dsh-nb-field' },
+            h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsSort')),
+            h(
+              'select',
+              {
+                className: 'dsh-nb-settingsInput',
+                value: notes?.sort || 'updated-desc',
+                onChange: (event) => updateNotes({ sort: event.target.value }),
+              },
+              h('option', { value: 'updated-desc' }, t('settingsSortUpdatedDesc')),
+              h('option', { value: 'updated-asc' }, t('settingsSortUpdatedAsc')),
+              h('option', { value: 'title-asc' }, t('settingsSortTitleAsc')),
+              h('option', { value: 'title-desc' }, t('settingsSortTitleDesc')),
+            ),
+          ),
+        ),
+        h(
+          'label',
+          { className: 'dsh-nb-field' },
+          h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsTemplate')),
+          h('textarea', {
+            className: 'dsh-nb-settingsTextarea',
+            rows: 4,
+            value: notes?.template || '',
+            spellCheck: false,
+            onChange: (event) => updateNotes({ template: event.target.value }),
+          }),
+          h('p', { className: 'dsh-nb-settingsHint' }, t('settingsTemplateHint')),
+        ),
+        h('div', { className: 'dsh-nb-settingsDivider' }),
+        h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsAboutHeading')),
+        h(
+          'div',
+          { className: 'dsh-nb-aboutList' },
+          h(
+            'div',
+            { className: 'dsh-nb-aboutRow' },
+            h('span', null, t('settingsAboutNotebook')),
+            h('span', { className: 'dsh-nb-aboutValue' }, editorInfo?.version || '—'),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-aboutRow' },
+            h('span', null, t('settingsAboutTiptap')),
+            h('span', { className: 'dsh-nb-aboutValue' }, editorInfo?.tiptap || '—'),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-aboutRow' },
+            h('span', null, t('settingsAboutUpdate')),
+            h('span', { className: 'dsh-nb-aboutValue', role: 'status', 'aria-live': 'polite' }, updateStatus()),
+          ),
+        ),
+        h('p', { className: 'dsh-nb-settingsHint' }, t('settingsAboutUpdateHint')),
+        h(
+          'div',
+          { className: 'dsh-nb-settingsRow' },
+          h(
+            'button',
+            { type: 'button', className: 'dsh-nb-btn', disabled: updateBusy, onClick: () => void runUpdateCheck() },
+            updateBusy ? t('settingsCheckingUpdate') : t('settingsCheckUpdate'),
+          ),
+        ),
+      );
+
       const helpPanel = h(
         'div',
         { className: 'dsh-nb-settingsPanel' },
@@ -4006,6 +5185,7 @@ function createPlugin() {
           h('p', { className: 'dsh-nb-settingsError' }, t('settingsLoadFailed') + ' ' + loadError),
         );
       } else if (tab === 'local') panel = localPanel;
+      else if (tab === 'notes') panel = notesPanel;
       else if (tab === 'help') panel = helpPanel;
       else panel = providerPanel(tab);
 
@@ -4090,7 +5270,7 @@ function createPlugin() {
                     className: 'dsh-nb-settingsTab' + (tab === entry.id ? ' isActive' : ''),
                     onClick: () => selectSettingsTab(entry.id),
                   },
-                  entry.label === 'settingsTabHelp' ? null : h('span', { className: dotClass }),
+                  entry.label === 'settingsTabHelp' || entry.label === 'settingsTabNotes' ? null : h('span', { className: dotClass }),
                   h('span', null, t(entry.label)),
                 );
               }),
@@ -4401,7 +5581,7 @@ function createPlugin() {
                   onRetry: () => void store.reloadActiveNote(),
                 })
               : h(NoteEditor, {
-                key: activeNote.id + ':' + (activeNote.revision || 0),
+                key: activeNote.id + ':' + (activeNote.revision || 0) + ':' + (state.notesSettings?.defaultMode || 'wysiwyg'),
                 note: activeNote,
                 store,
                 t,
@@ -4470,7 +5650,30 @@ html[data-platform='darwin'] .dsh-nb-treeHead{padding-top:calc(18px + var(--dsh-
 .dsh-nb-treeList,.dsh-nb-treeGroup{list-style:none;margin:0;padding:0;}
 .dsh-nb-treeGroup{margin-left:5px;}
 .dsh-nb-row{display:flex;align-items:center;gap:5px;box-sizing:border-box;width:100%;min-width:0;height:30px;margin:1px 0;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;user-select:none;}
-.dsh-nb-row:hover{background:var(--dsw-alias-interactive-bg-hover);}
+
+.dsh-nb-row.isProtected .dsh-nb-rowLabel{color:var(--dsw-alias-state-warn-label);}
+.dsh-nb-row.isProtected .dsh-nb-folderGlyph,.dsh-nb-row.isProtected .dsh-nb-noteGlyph{color:var(--dsw-alias-state-warn-primary);}
+.dsh-nb-lockGlyph{flex:none;color:var(--dsw-alias-state-warn-primary);}
+.dsh-nb-aiActions{flex:none;display:flex;align-items:center;gap:2px;}
+.dsh-nb-aiWrap{display:inline-flex;}
+.dsh-nb-aiOverlay{position:fixed;inset:0;z-index:10030;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);}
+.dsh-nb-aiDialog{display:flex;flex-direction:column;width:min(880px,94vw);max-height:min(86vh,760px);border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);overflow:hidden;}
+.dsh-nb-aiHead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 10px;}
+.dsh-nb-aiTitle{margin:0;font-size:16px;line-height:24px;font-weight:600;}
+.dsh-nb-aiBody{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:4px 18px 12px;overflow:auto;}
+.dsh-nb-aiMeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-aiBadge{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-size:11px;line-height:16px;}
+.dsh-nb-aiSummary{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);}
+.dsh-nb-aiPlanList{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px;line-height:20px;}
+.dsh-nb-aiFoot{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 14px;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-diff{flex:1;min-height:120px;overflow:auto;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:8px 0;font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
+.dsh-nb-diffLine{display:flex;gap:8px;padding:0 12px;}
+.dsh-nb-diffLine.isAdd{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);}
+.dsh-nb-diffLine.isDel{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}
+.dsh-nb-diffSign{flex:none;width:12px;color:var(--dsw-alias-label-secondary);user-select:none;}
+.dsh-nb-diffLine.isAdd .dsh-nb-diffSign{color:var(--dsw-alias-state-success-primary);}
+.dsh-nb-diffLine.isDel .dsh-nb-diffSign{color:var(--dsw-alias-state-error-primary);}
+.dsh-nb-diffText{flex:1;min-width:0;}.dsh-nb-row:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dsh-nb-row.isActive{background:var(--dsw-alias-interactive-bg-active);font-weight:500;}
 .dsh-nb-row.isDrop{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary);}
 .dsh-nb-rowLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -4569,6 +5772,15 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsHeading{margin:0;font-size:14px;line-height:22px;font-weight:600;}
 .dsh-nb-settingsText{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-settingsHint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-editor .dsh-nb-prose{max-width:var(--dsh-nb-editor-line-width,720px);margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,14px);}
+.dsh-nb-editor .dsh-nb-sourceArea{max-width:var(--dsh-nb-editor-line-width,720px);margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,13.5px);}
+.dsh-nb-settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.dsh-nb-numberInput{max-width:160px;}
+.dsh-nb-settingsTextarea{box-sizing:border-box;width:100%;min-height:92px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;resize:vertical;outline:none;}
+.dsh-nb-settingsTextarea:focus{border-color:var(--dsw-alias-state-business-primary);}
+.dsh-nb-aboutList{display:grid;gap:6px;}
+.dsh-nb-aboutRow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;line-height:20px;}
+.dsh-nb-aboutValue{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;text-align:right;}
 .dsh-nb-settingsError{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;}
 .dsh-nb-settingsDivider{height:.5px;background:var(--dsw-alias-border-l1);margin:4px 0;}
 .dsh-nb-settingsRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
@@ -4612,6 +5824,7 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-settingsDialog{width:96vw;height:92vh;}
 .dsh-nb-settingsBody{padding:14px;}
 .dsh-nb-settingsPanel{max-width:none;}
+.dsh-nb-settingsGrid{grid-template-columns:1fr;}
 .dsh-nb-fieldGrid{grid-template-columns:minmax(0,1fr);}
 .dsh-nb-settingsFooter{padding:10px 14px;}
 .dsh-nb-settingsFooterActions{flex:1;justify-content:flex-end;}
@@ -4649,6 +5862,31 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-md table{width:100%;margin:1em 0;border-collapse:collapse;font-size:13.5px;}
 .dsh-nb-md th,.dsh-nb-md td{border:.5px solid var(--dsw-alias-border-l1);padding:6px 10px;vertical-align:top;}
 .dsh-nb-md th{background:var(--dsw-alias-interactive-bg-hover);font-weight:600;}
+.dsh-nb-md th{white-space:nowrap;}
+.dsh-nb-md table{min-width:480px;}
+.dsh-nb-md mark{background-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent);color:inherit;border-radius:2px;padding:0 2px;}
+.dsh-nb-md .column-resize-handle{position:absolute;right:-2px;top:0;bottom:-2px;width:4px;background-color:var(--dsw-alias-brand-primary);pointer-events:none;}
+.dsh-nb-md.resize-cursor{cursor:ew-resize;}
+.dsh-nb-moreWrap{flex:none;display:inline-flex;}
+.dsh-nb-menu{position:fixed;z-index:10020;display:flex;flex-direction:column;gap:1px;padding:5px;max-height:min(70vh,440px);overflow-y:auto;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);font-size:13px;line-height:18px;}
+.dsh-nb-menuItem{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.dsh-nb-menuItem:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-menuItem:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
+.dsh-nb-menuItem.isOn{color:var(--dsw-alias-brand-primary);}
+.dsh-nb-menuItem:disabled{opacity:.4;cursor:default;}
+.dsh-nb-menuGlyph{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-menuItem.isOn .dsh-nb-menuGlyph{color:var(--dsw-alias-brand-primary);}
+.dsh-nb-menuLabelText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-menuCheck{flex:none;margin-left:auto;}
+.dsh-nb-menuSep{height:1px;margin:4px 6px;background:var(--dsw-alias-border-l1);}
+.dsh-nb-menuColorBlock{padding:4px 4px 2px;}
+.dsh-nb-menuSubLabel{padding:2px 4px 5px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-swatches{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px 4px;}
+.dsh-nb-swatch{width:20px;height:20px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:50%;cursor:pointer;}
+.dsh-nb-swatch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dsh-nb-swatch.isOn{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dsh-nb-menuReset{display:block;width:100%;height:26px;padding:0 4px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer;}
+.dsh-nb-menuReset:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dsh-nb-md hr{margin:1.6em 0;border:0;border-top:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-md img{max-width:100%;border-radius:6px;}
 .dsh-nb-md del{color:var(--dsw-alias-label-secondary);}

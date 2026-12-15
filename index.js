@@ -8,12 +8,16 @@ import { NotebookHost } from './host/host.js';
 /** Connection provides the authenticated, transport-neutral RPC channel. */
 export const inject = ['connection'];
 
-function packageVersion() {
+function packageInfo() {
   try {
     const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-    return typeof manifest.version === 'string' ? manifest.version : '0.0.0';
+    const deps = manifest.devDependencies || manifest.dependencies || {};
+    return {
+      version: typeof manifest.version === 'string' ? manifest.version : '0.0.0',
+      tiptap: typeof deps['@tiptap/react'] === 'string' ? deps['@tiptap/react'] : '',
+    };
   } catch (error) {
-    return '0.0.0';
+    return { version: '0.0.0', tiptap: '' };
   }
 }
 
@@ -31,7 +35,30 @@ export function apply(ctx) {
   } catch (error) {
     credentials = undefined;
   }
-  const host = new NotebookHost({ dshHome: dshHome(), version: packageVersion(), credentials });
+  const info = packageInfo();
+  const host = new NotebookHost({
+    dshHome: dshHome(),
+    version: info.version,
+    tiptapVersion: info.tiptap,
+    credentials,
+    // Lazy lookups: DSH services may be registered after this plugin applies.
+    services: {
+      llm: () => {
+        try {
+          return ctx.get('llm');
+        } catch (error) {
+          return null;
+        }
+      },
+      defaultModel: () => {
+        try {
+          return ctx.get('agentDefaultModel');
+        } catch (error) {
+          return null;
+        }
+      },
+    },
+  });
 
   // Host↔Host contract for dsh-learning-tutor and any same-realm consumer:
   // expose the current root directory without forcing them through the

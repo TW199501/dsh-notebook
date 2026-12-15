@@ -53,7 +53,22 @@ export function defaultNotes() {
     autosaveMs: 800,
     sort: 'updated-desc',
     template: '',
+    // null = follow the model selected in the chat composer.
+    aiModel: null,
   };
+}
+
+/** Keep only a well-formed provider/model selection; null means "follow chat". */
+function normalizeAiModel(value) {
+  if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) return null;
+  const provider = typeof value.provider === 'string' ? value.provider.trim() : '';
+  const model = typeof value.model === 'string' ? value.model.trim() : '';
+  if (provider === '' || model === '') return null;
+  const normalized = { provider: provider.slice(0, 200), model: model.slice(0, 300) };
+  if (typeof value.reasoningEffort === 'string' && value.reasoningEffort.trim() !== '') {
+    normalized.reasoningEffort = value.reasoningEffort.trim().slice(0, 100);
+  }
+  return normalized;
 }
 
 function clampNumber(value, fallback, min, max) {
@@ -72,6 +87,7 @@ function mergeNotes(value) {
     autosaveMs: clampNumber(value.autosaveMs, defaults.autosaveMs, 300, 5000),
     sort: NOTES_SORTS.includes(value.sort) ? value.sort : defaults.sort,
     template: typeof value.template === 'string' ? value.template.slice(0, 20000) : '',
+    aiModel: normalizeAiModel(value.aiModel),
   };
 }
 
@@ -363,6 +379,11 @@ export class SettingsStore {
 
   getRoot() {
     return this.state.local.dir;
+  }
+
+  /** Current note preferences (read-only view; callers copy what they need). */
+  getNotes() {
+    return this.state.notes;
   }
 
   getConfigDir() {

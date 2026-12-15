@@ -29,6 +29,7 @@ function createPlugin() {
       autosaveMs: 800,
       sort: 'updated-desc',
       template: '',
+      aiModel: null,
     };
     const NOTE_SORTS = ['updated-desc', 'updated-asc', 'title-asc', 'title-desc'];
     /** Folders owned by dsh-learning-tutor; AI helpers must not modify them. */
@@ -38,6 +39,19 @@ function createPlugin() {
       const normalized = String(relative || '').replace(/^\/+|\/+$/g, '');
       if (normalized === '') return false;
       return PROTECTED_FOLDERS.some((folder) => normalized === folder || normalized.startsWith(folder + '/'));
+    }
+
+    /** Keep only a well-formed AI selection; null means "follow the chat model". */
+    function normalizeNoteAiModel(value) {
+      if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) return null;
+      const provider = typeof value.provider === 'string' ? value.provider.trim() : '';
+      const model = typeof value.model === 'string' ? value.model.trim() : '';
+      if (provider === '' || model === '') return null;
+      const normalized = { provider: provider.slice(0, 200), model: model.slice(0, 300) };
+      if (typeof value.reasoningEffort === 'string' && value.reasoningEffort.trim() !== '') {
+        normalized.reasoningEffort = value.reasoningEffort.trim().slice(0, 100);
+      }
+      return normalized;
     }
 
     /** Keep the client's note defaults aligned with the Host's settings validation. */
@@ -55,6 +69,7 @@ function createPlugin() {
         autosaveMs: clamp(value.autosaveMs, defaults.autosaveMs, 300, 5000),
         sort: NOTE_SORTS.includes(value.sort) ? value.sort : defaults.sort,
         template: typeof value.template === 'string' ? value.template.slice(0, 20000) : '',
+        aiModel: normalizeNoteAiModel(value.aiModel),
       };
     }
 
@@ -132,6 +147,21 @@ function createPlugin() {
       settingsSortTitleDesc: 'Title (Z-A)',
       settingsTemplate: 'New note template',
       settingsTemplateHint: 'Used when creating a note. Supports {{title}} and {{date}}.',
+      settingsAiModel: 'AI model',
+      settingsAiModelHint: 'Model used for AI optimize and organize. Only currently signed-in or configured AI models are listed; by default it follows the model selected in the chat composer.',
+      settingsAiFollow: 'Follow chat model',
+      settingsAiFollowCurrent: 'Current: {model}',
+      settingsAiUnavailablePinned: 'The selected model is no longer available; AI will use the chat composer model instead.',
+      settingsAiLoading: 'Loading available models…',
+      settingsAiEmpty: 'No AI models are available.',
+      settingsAiLoadError: 'Could not load the AI model list.',
+      settingsAiSearchPlaceholder: 'Search models…',
+      settingsAiSearchClear: 'Clear search',
+      settingsAiSearchEmpty: 'No matching models.',
+      settingsAiRetry: 'Retry',
+      settingsAiReload: 'Refresh model list',
+      settingsAiProviderAccount: 'DeepSeek Account',
+      settingsAiGroupFailure: 'Could not load {name}: {message}',
       settingsAboutHeading: 'About',
       settingsAboutNotebook: 'Notebook version',
       settingsAboutTiptap: 'TipTap version',
@@ -422,6 +452,21 @@ function createPlugin() {
       settingsSortTitleDesc: '标题（Z-A）',
       settingsTemplate: '新笔记模板',
       settingsTemplateHint: '新建笔记时使用。支持 {{title}} 与 {{date}}。',
+      settingsAiModel: 'AI 模型',
+      settingsAiModelHint: 'AI 优化与整理使用的模型。只列出目前登录或已设置的 AI；默认跟随对话窗口左下角选择的模型。',
+      settingsAiFollow: '跟随对话窗口模型',
+      settingsAiFollowCurrent: '当前：{model}',
+      settingsAiUnavailablePinned: '所选模型目前不可用；AI 将改用对话窗口的模型。',
+      settingsAiLoading: '正在加载可用模型…',
+      settingsAiEmpty: '目前没有可用的 AI 模型。',
+      settingsAiLoadError: '无法获取 AI 模型列表。',
+      settingsAiSearchPlaceholder: '搜索模型…',
+      settingsAiSearchClear: '清除搜索',
+      settingsAiSearchEmpty: '没有匹配的模型。',
+      settingsAiRetry: '重试',
+      settingsAiReload: '刷新模型列表',
+      settingsAiProviderAccount: 'DeepSeek 账号',
+      settingsAiGroupFailure: '无法加载 {name}：{message}',
       settingsAboutHeading: '关于',
       settingsAboutNotebook: '笔记本版本',
       settingsAboutTiptap: 'TipTap 版本',
@@ -712,6 +757,21 @@ function createPlugin() {
       settingsSortTitleDesc: '標題（Z-A）',
       settingsTemplate: '新筆記範本',
       settingsTemplateHint: '新建筆記時使用。支援 {{title}} 與 {{date}}。',
+      settingsAiModel: 'AI 模型',
+      settingsAiModelHint: 'AI 優化與整理使用的模型。只列出目前登入或已設定的 AI；預設跟隨對話視窗左下角所選的模型。',
+      settingsAiFollow: '跟隨對話視窗模型',
+      settingsAiFollowCurrent: '目前：{model}',
+      settingsAiUnavailablePinned: '所選模型目前不可用；AI 將改用對話視窗的模型。',
+      settingsAiLoading: '正在載入可用模型…',
+      settingsAiEmpty: '目前沒有可用的 AI 模型。',
+      settingsAiLoadError: '無法取得 AI 模型清單。',
+      settingsAiSearchPlaceholder: '搜尋模型…',
+      settingsAiSearchClear: '清除搜尋',
+      settingsAiSearchEmpty: '沒有符合的模型。',
+      settingsAiRetry: '重試',
+      settingsAiReload: '重新整理模型清單',
+      settingsAiProviderAccount: 'DeepSeek 帳號',
+      settingsAiGroupFailure: '無法載入 {name}：{message}',
       settingsAboutHeading: '關於',
       settingsAboutNotebook: '筆記本版本',
       settingsAboutTiptap: 'TipTap 版本',
@@ -2038,6 +2098,7 @@ function createPlugin() {
         editorStatus: () => rpc.call('editor.status', {}),
         checkEditorUpdate: () => rpc.call('editor.checkUpdate', {}),
         aiInfo: () => rpc.call('ai.info', {}),
+        aiCatalog: () => rpc.call('ai.catalog', {}),
         aiOptimize: (path, action) => rpc.call('ai.optimize', { path, action }, 180000),
         aiOrganize: () => rpc.call('ai.organize', {}, 180000),
         aiApplyOrganize: (actions) => rpc.call('ai.applyOrganize', { actions }, 120000),
@@ -4484,6 +4545,449 @@ function createPlugin() {
       { id: 's3', label: 'settingsTabS3', text: 'settingsHelpS3' },
     ];
 
+    /** Provider groups come account-first, matching the chat composer. */
+    function orderAiModelGroups(groups) {
+      const list = Array.isArray(groups) ? groups.slice() : [];
+      const rank = (id) => (id === 'deepseek-account' ? 0 : id === 'deepseek-official' ? 1 : 2);
+      return list.sort((a, b) => rank(a.id) - rank(b.id));
+    }
+
+    function aiProviderLabel(t, group) {
+      return group.id === 'deepseek-account' ? t('settingsAiProviderAccount') : group.name || group.id;
+    }
+
+    function resolveLocalizedBadge(value) {
+      if (typeof value === 'string') return value;
+      if (value === null || value === undefined) return '';
+      if (typeof value !== 'object') return String(value);
+      const lang = typeof document !== 'undefined' && document.documentElement ? document.documentElement.lang : '';
+      const candidates = [lang, String(lang || '').replace('_', '-'), 'zh-TW', 'zh', 'en'];
+      for (const key of candidates) {
+        if (key && typeof value[key] === 'string' && value[key] !== '') return value[key];
+      }
+      const first = Object.values(value).find((item) => typeof item === 'string' && item !== '');
+      return typeof first === 'string' ? first : '';
+    }
+
+    function aiModelMatchesQuery(model, query) {
+      if (query === '') return true;
+      const haystack = [model.name, model.id, model.description]
+        .filter((part) => typeof part === 'string')
+        .join(' ')
+        .toLowerCase();
+      return query
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((part) => part !== '')
+        .every((part) => haystack.includes(part));
+    }
+
+    /**
+     * Settings → Notes model picker. It mirrors the chat composer's grouped
+     * model list (search, account-first provider groups, check mark) but only
+     * offers models that are currently available in the running Host.
+     */
+    function AiModelPicker({ t, value, catalog, busy, error, onChange, onReload }) {
+      const [open, setOpen] = React.useState(false);
+      const [query, setQuery] = React.useState('');
+      const [position, setPosition] = React.useState(null);
+      const [activeIndex, setActiveIndex] = React.useState(0);
+      const rootRef = React.useRef(null);
+      const triggerRef = React.useRef(null);
+      const menuRef = React.useRef(null);
+      const searchRef = React.useRef(null);
+      const pickerId = React.useId();
+
+      const groups = React.useMemo(() => orderAiModelGroups(catalog && catalog.groups), [catalog]);
+      const defaultSelection = catalog && catalog.default ? catalog.default : null;
+      let defaultModel = null;
+      if (defaultSelection) {
+        const defaultGroup = groups.find((group) => group.id === defaultSelection.provider);
+        defaultModel = defaultGroup ? defaultGroup.models.find((model) => model.id === defaultSelection.model) || null : null;
+      }
+      const defaultLabel = defaultModel
+        ? defaultModel.name
+        : defaultSelection
+          ? defaultSelection.provider + '/' + defaultSelection.model
+          : '';
+      const pinned = normalizeNoteAiModel(value);
+      const pinnedGroup = pinned ? groups.find((group) => group.id === pinned.provider) || null : null;
+      const pinnedModel = pinned && pinnedGroup ? pinnedGroup.models.find((model) => model.id === pinned.model) || null : null;
+      const pinnedMissing = pinned !== null && catalog !== null && !busy && pinnedModel === null;
+      const totalModels = groups.reduce((sum, group) => sum + (Array.isArray(group.models) ? group.models.length : 0), 0);
+      const showSearch = totalModels > 4;
+      const normalisedQuery = showSearch ? query.trim().toLowerCase() : '';
+      const filteredGroups =
+        normalisedQuery === ''
+          ? groups
+          : groups
+              .map((group) => ({
+                ...group,
+                models: group.models.filter((model) => aiModelMatchesQuery(model, normalisedQuery)),
+              }))
+              .filter((group) => group.models.length > 0);
+      const showFollow = normalisedQuery === '' && totalModels > 0;
+      const flatOptions = [];
+      if (showFollow) flatOptions.push({ kind: 'follow' });
+      for (const group of filteredGroups) {
+        for (const model of group.models) flatOptions.push({ kind: 'model', group, model });
+      }
+      const selectedIndex = flatOptions.findIndex((option) =>
+        option.kind === 'follow'
+          ? pinned === null
+          : pinned !== null && option.group.id === pinned.provider && option.model.id === pinned.model,
+      );
+      const effectiveActive = activeIndex >= 0 && activeIndex < flatOptions.length ? activeIndex : Math.max(0, selectedIndex);
+
+      let triggerLabel = t('settingsAiFollow');
+      let triggerMeta = '';
+      if (pinned !== null) {
+        triggerLabel = pinnedModel ? pinnedModel.name : pinned.model;
+        if (pinnedModel) {
+          const reasoning = pinnedModel.reasoning || null;
+          const effort =
+            reasoning && reasoning.defaultEffort
+              ? (reasoning.efforts || []).find((level) => level.id === reasoning.defaultEffort) || null
+              : null;
+          triggerMeta = effort && effort.name ? effort.name : pinnedGroup ? aiProviderLabel(t, pinnedGroup) : pinned.provider;
+        } else {
+          triggerMeta = pinned.provider;
+        }
+      } else if (defaultLabel !== '') {
+        triggerMeta = t('settingsAiFollowCurrent', { model: defaultLabel });
+      }
+      if (catalog === null && busy) {
+        triggerLabel = t('settingsAiLoading');
+        triggerMeta = '';
+      } else if (catalog === null && error !== null) {
+        triggerLabel = t('settingsAiLoadError');
+        triggerMeta = '';
+      } else if (catalog !== null && !busy && error === null && totalModels === 0 && pinned === null) {
+        triggerLabel = t('settingsAiEmpty');
+        triggerMeta = '';
+      }
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const trigger = triggerRef.current;
+        if (trigger === null) return undefined;
+        const rect = trigger.getBoundingClientRect();
+        const width = Math.min(Math.max(rect.width, 300), 420);
+        const left = Math.max(8, Math.min(rect.left, (window.innerWidth || 1024) - width - 8));
+        const top = Math.min(rect.bottom + 6, Math.max(8, (window.innerHeight || 768) - 360 - 8));
+        setPosition({ left, top, width });
+        const onPointerDown = (event) => {
+          if (rootRef.current !== null && !rootRef.current.contains(event.target)) setOpen(false);
+        };
+        const onScroll = (event) => {
+          if (menuRef.current !== null) {
+            try {
+              if (event.target && menuRef.current.contains(event.target)) return;
+            } catch (scrollError) {
+              /* non-Node scroll targets are outside the menu */
+            }
+          }
+          setOpen(false);
+        };
+        const onResize = () => setOpen(false);
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('scroll', onScroll, true);
+        window.addEventListener('resize', onResize);
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown);
+          document.removeEventListener('scroll', onScroll, true);
+          window.removeEventListener('resize', onResize);
+        };
+      }, [open]);
+
+      React.useEffect(() => {
+        if (!open || position === null) return;
+        if (searchRef.current !== null) {
+          searchRef.current.focus({ preventScroll: true });
+          return;
+        }
+        const menu = menuRef.current;
+        if (menu === null) return;
+        const target =
+          menu.querySelector('[data-model-option][aria-selected="true"]') || menu.querySelector('[data-model-option]');
+        if (target !== null && typeof target.focus === 'function') target.focus({ preventScroll: true });
+      }, [open, position, busy, catalog, showSearch]);
+
+      React.useEffect(() => {
+        if (!open) return;
+        setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+        // Reset the highlight only when opening or when the result list changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [open, normalisedQuery, catalog]);
+
+      const chooseOption = (option) => {
+        if (option.kind === 'follow') {
+          onChange(null);
+        } else {
+          const selection = { provider: option.group.id, model: option.model.id };
+          const effort = option.model.reasoning && option.model.reasoning.defaultEffort;
+          if (typeof effort === 'string' && effort !== '') selection.reasoningEffort = effort;
+          onChange(selection);
+        }
+        setOpen(false);
+        if (triggerRef.current !== null) triggerRef.current.focus();
+      };
+
+      const onRootKeyDown = (event) => {
+        if (!open) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          if (triggerRef.current !== null) triggerRef.current.focus();
+        }
+      };
+      const onBlur = (event) => {
+        if (!open) return;
+        const next = event.relatedTarget;
+        if (next !== null && rootRef.current !== null && rootRef.current.contains(next)) return;
+        setOpen(false);
+      };
+      const onSearchKeyDown = (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          if (flatOptions.length === 0) return;
+          event.preventDefault();
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          setActiveIndex((previous) => {
+            const current = previous >= 0 && previous < flatOptions.length ? previous : Math.max(0, selectedIndex);
+            return (current + step + flatOptions.length) % flatOptions.length;
+          });
+        } else if (event.key === 'Enter') {
+          if (flatOptions.length === 0) return;
+          event.preventDefault();
+          chooseOption(flatOptions[effectiveActive]);
+        }
+      };
+
+      let itemIndex = 0;
+      const renderOption = (option) => {
+        const index = itemIndex;
+        itemIndex += 1;
+        const active = index === effectiveActive;
+        if (option.kind === 'follow') {
+          const selected = pinned === null;
+          return h(
+            'button',
+            {
+              key: 'follow-model',
+              id: pickerId + '-option-' + index,
+              type: 'button',
+              role: 'option',
+              'aria-selected': selected,
+              'data-model-option': '',
+              'data-active': active ? '' : undefined,
+              className: 'dsh-nb-modelOption' + (active ? ' isActive' : ''),
+              onMouseMove: () => setActiveIndex(index),
+              onClick: () => chooseOption(option),
+            },
+            h(
+              'span',
+              { className: 'dsh-nb-modelOptionBody' },
+              h('span', { className: 'dsh-nb-modelOptionName' }, h('span', { className: 'dsh-nb-modelOptionNameText' }, t('settingsAiFollow'))),
+              defaultLabel === ''
+                ? null
+                : h('span', { className: 'dsh-nb-modelOptionSub' }, t('settingsAiFollowCurrent', { model: defaultLabel })),
+            ),
+            selected ? h(Icon, { name: 'check', size: 14, className: 'dsh-nb-modelCheck' }) : null,
+          );
+        }
+        const { group, model } = option;
+        const selected = pinned !== null && pinned.provider === group.id && pinned.model === model.id;
+        const badgeText = model.badge && model.badge.text !== undefined ? resolveLocalizedBadge(model.badge.text) : '';
+        return h(
+          'button',
+          {
+            key: 'model:' + group.id + '/' + model.id,
+            id: pickerId + '-option-' + index,
+            type: 'button',
+            role: 'option',
+            'aria-selected': selected,
+            'data-model-option': '',
+            'data-active': active ? '' : undefined,
+            className: 'dsh-nb-modelOption' + (active ? ' isActive' : ''),
+            title: model.description || model.name,
+            onMouseMove: () => setActiveIndex(index),
+            onClick: () => chooseOption(option),
+          },
+          h(
+            'span',
+            { className: 'dsh-nb-modelOptionBody' },
+            h(
+              'span',
+              { className: 'dsh-nb-modelOptionName' },
+              h('span', { className: 'dsh-nb-modelOptionNameText' }, model.name),
+              badgeText === '' ? null : h('span', { className: 'dsh-nb-modelBadge' }, badgeText),
+            ),
+          ),
+          selected ? h(Icon, { name: 'check', size: 14, className: 'dsh-nb-modelCheck' }) : null,
+        );
+      };
+
+      const menuChildren = [];
+      if (catalog === null && busy) {
+        menuChildren.push(h('div', { key: 'loading', className: 'dsh-nb-modelStatus', role: 'status' }, t('settingsAiLoading')));
+      }
+      if (catalog === null && error !== null) {
+        menuChildren.push(
+          h(
+            'div',
+            { key: 'load-error', className: 'dsh-nb-modelError', role: 'alert' },
+            h('span', null, t('settingsAiLoadError') + ' ' + error),
+            h(
+              'button',
+              { type: 'button', className: 'dsh-nb-modelRetry', onClick: onReload },
+              t('settingsAiRetry'),
+            ),
+          ),
+        );
+      }
+      if (catalog !== null) {
+        if (showSearch) {
+          const activeId =
+            flatOptions.length === 0 ? undefined : pickerId + '-option-' + Math.min(effectiveActive, flatOptions.length - 1);
+          menuChildren.push(
+            h(
+              'div',
+              { key: 'search', className: 'dsh-nb-modelSearchRow' },
+              h('input', {
+                ref: searchRef,
+                type: 'text',
+                role: 'searchbox',
+                className: 'dsh-nb-modelSearch',
+                placeholder: t('settingsAiSearchPlaceholder'),
+                'aria-label': t('settingsAiSearchPlaceholder'),
+                'aria-controls': pickerId + '-models',
+                'aria-activedescendant': activeId,
+                value: query,
+                autoComplete: 'off',
+                spellCheck: false,
+                readOnly: busy,
+                onChange: (event) => setQuery(event.target.value),
+                onKeyDown: onSearchKeyDown,
+              }),
+              query === ''
+                ? null
+                : h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-nb-modelSearchClear',
+                      'aria-label': t('settingsAiSearchClear'),
+                      onClick: () => {
+                        setQuery('');
+                        if (searchRef.current !== null) searchRef.current.focus();
+                      },
+                    },
+                    h(Icon, { name: 'close', size: 12 }),
+                  ),
+            ),
+          );
+        }
+        if (Array.isArray(catalog.failures)) {
+          for (const failure of catalog.failures) {
+            menuChildren.push(
+              h(
+                'div',
+                { key: 'failure:' + failure.id, className: 'dsh-nb-modelWarning', role: 'status' },
+                t('settingsAiGroupFailure', { name: failure.name || failure.id, message: failure.message }),
+              ),
+            );
+          }
+        }
+        if (error !== null) {
+          menuChildren.push(h('div', { key: 'stale-error', className: 'dsh-nb-modelWarning', role: 'alert' }, t('settingsAiLoadError') + ' ' + error));
+        }
+        const listChildren = [];
+        if (showFollow) listChildren.push(renderOption({ kind: 'follow' }));
+        for (const group of filteredGroups) {
+          if (group.models.length === 0) continue;
+          listChildren.push(h('div', { key: 'group:' + group.id, className: 'dsh-nb-modelGroupLabel', role: 'presentation' }, aiProviderLabel(t, group)));
+          for (const model of group.models) listChildren.push(renderOption({ kind: 'model', group, model }));
+        }
+        if (totalModels === 0) {
+          menuChildren.push(h('div', { key: 'empty', className: 'dsh-nb-modelStatus', role: 'status' }, t('settingsAiEmpty')));
+        } else if (normalisedQuery !== '' && filteredGroups.length === 0) {
+          menuChildren.push(h('div', { key: 'no-match', className: 'dsh-nb-modelStatus', role: 'status' }, t('settingsAiSearchEmpty')));
+        } else if (listChildren.length > 0) {
+          menuChildren.push(
+            h(
+              'div',
+              { key: 'models', id: pickerId + '-models', className: 'dsh-nb-modelList', role: 'listbox', 'aria-label': t('settingsAiModel') },
+              listChildren,
+            ),
+          );
+        }
+        menuChildren.push(
+          h(
+            'div',
+            { key: 'footer', className: 'dsh-nb-modelFooter' },
+            h(
+              'button',
+              { type: 'button', className: 'dsh-nb-modelFooterBtn', disabled: busy, onClick: onReload },
+              busy ? t('settingsAiLoading') : t('settingsAiReload'),
+            ),
+          ),
+        );
+      }
+
+      return h(
+        'div',
+        { ref: rootRef, className: 'dsh-nb-modelPicker', onKeyDown: onRootKeyDown, onBlur },
+        h(
+          'button',
+          {
+            ref: triggerRef,
+            type: 'button',
+            className: 'dsh-nb-modelTrigger',
+            'aria-haspopup': 'dialog',
+            'aria-expanded': open,
+            'aria-controls': open ? pickerId + '-menu' : undefined,
+            'aria-label': t('settingsAiModel'),
+            title: triggerLabel + (triggerMeta === '' ? '' : ' — ' + triggerMeta),
+            onClick: () => {
+              if (open) {
+                setOpen(false);
+                return;
+              }
+              setQuery('');
+              setPosition(null);
+              setOpen(true);
+            },
+          },
+          h(Icon, { name: 'sparkles', size: 14, className: 'dsh-nb-modelTriggerIcon' }),
+          h('span', { className: 'dsh-nb-modelTriggerText' }, triggerLabel),
+          triggerMeta === '' ? null : h('span', { className: 'dsh-nb-modelTriggerMeta' }, triggerMeta),
+          h(Icon, {
+            name: 'chevronDown',
+            size: 14,
+            className: 'dsh-nb-modelTriggerChevron' + (open ? ' isOpen' : ''),
+          }),
+        ),
+        pinnedMissing
+          ? h('p', { className: 'dsh-nb-modelWarningInline', role: 'status' }, t('settingsAiUnavailablePinned'))
+          : null,
+        open && position !== null
+          ? h(
+              'div',
+              {
+                ref: menuRef,
+                id: pickerId + '-menu',
+                className: 'dsh-nb-modelMenu',
+                role: 'dialog',
+                'aria-label': t('settingsAiModel'),
+                style: { left: position.left + 'px', top: position.top + 'px', width: position.width + 'px' },
+              },
+              menuChildren,
+            )
+          : null,
+      );
+    }
+
     function SettingsDialog({ t, store, onClose, onApplied }) {
       const [tab, setTab] = React.useState('local');
       const [settings, setSettings] = React.useState(null);
@@ -4501,6 +5005,9 @@ function createPlugin() {
       const [editorInfo, setEditorInfo] = React.useState(null);
       const [updateBusy, setUpdateBusy] = React.useState(false);
       const [updateError, setUpdateError] = React.useState(null);
+      const [aiCatalog, setAiCatalog] = React.useState(null);
+      const [aiCatalogBusy, setAiCatalogBusy] = React.useState(false);
+      const [aiCatalogError, setAiCatalogError] = React.useState(null);
       const [indexStatus, setIndexStatus] = React.useState(null);
       const [indexBusy, setIndexBusy] = React.useState(false);
       const [secretInputs, setSecretInputs] = React.useState({});
@@ -4621,10 +5128,23 @@ function createPlugin() {
         if (dirty) setDiscardOpen(true);
         else onClose();
       };
+      const loadAiCatalog = async () => {
+        setAiCatalogBusy(true);
+        setAiCatalogError(null);
+        try {
+          const result = await store.aiCatalog();
+          setAiCatalog(result);
+        } catch (error) {
+          setAiCatalogError(errorMessage(error));
+        } finally {
+          setAiCatalogBusy(false);
+        }
+      };
       const selectSettingsTab = (next) => {
         setTab(next);
         setHelpField(null);
         setHelpAnchor(null);
+        if (next === 'notes') void loadAiCatalog();
       };
 
       const runIndexRebuild = async () => {
@@ -5227,17 +5747,36 @@ function createPlugin() {
         h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsNotesHeading')),
         h(
           'div',
-          { className: 'dsh-nb-field' },
-          h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsDefaultMode')),
+          { className: 'dsh-nb-settingsGrid' },
           h(
-            'select',
-            {
-              className: 'dsh-nb-settingsInput',
-              value: notes?.defaultMode || 'wysiwyg',
-              onChange: (event) => updateNotes({ defaultMode: event.target.value }),
-            },
-            h('option', { value: 'wysiwyg' }, t('settingsModeWysiwyg')),
-            h('option', { value: 'markdown' }, t('settingsModeMarkdown')),
+            'label',
+            { className: 'dsh-nb-field' },
+            h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsDefaultMode')),
+            h(
+              'select',
+              {
+                className: 'dsh-nb-settingsInput',
+                value: notes?.defaultMode || 'wysiwyg',
+                onChange: (event) => updateNotes({ defaultMode: event.target.value }),
+              },
+              h('option', { value: 'wysiwyg' }, t('settingsModeWysiwyg')),
+              h('option', { value: 'markdown' }, t('settingsModeMarkdown')),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'dsh-nb-field' },
+            h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsAiModel')),
+            h(AiModelPicker, {
+              t,
+              value: notes?.aiModel ?? null,
+              catalog: aiCatalog,
+              busy: aiCatalogBusy,
+              error: aiCatalogError,
+              onChange: (value) => updateNotes({ aiModel: value }),
+              onReload: () => void loadAiCatalog(),
+            }),
+            h('p', { className: 'dsh-nb-settingsHint' }, t('settingsAiModelHint')),
           ),
         ),
         h(
@@ -5932,6 +6471,43 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-editor .dsh-nb-prose{max-width:var(--dsh-nb-editor-line-width,720px);margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,14px);}
 .dsh-nb-editor .dsh-nb-sourceArea{max-width:var(--dsh-nb-editor-line-width,720px);margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,13.5px);}
 .dsh-nb-settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.dsh-nb-settingsGrid>.dsh-nb-field{align-self:start;min-width:0;}
+.dsh-nb-modelPicker{position:relative;min-width:0;}
+.dsh-nb-modelTrigger{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:32px;padding:4px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;outline:none;}
+.dsh-nb-modelTrigger:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-modelTrigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));}
+.dsh-nb-modelTriggerIcon{flex:none;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-modelTriggerText{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-modelTriggerMeta{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-caption);font-size:12px;}
+.dsh-nb-modelTriggerChevron{flex:none;margin-left:auto;color:var(--dsw-alias-label-caption);transition:transform 120ms ease;}
+.dsh-nb-modelTriggerChevron.isOpen{transform:rotate(180deg);}
+.dsh-nb-modelMenu{position:fixed;z-index:1200;display:flex;flex-direction:column;max-height:min(360px,calc(100dvh - 24px));padding:4px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);font-size:13px;line-height:18px;overflow:hidden;}
+.dsh-nb-modelSearchRow{position:relative;flex:none;margin:2px 0 3px;}
+.dsh-nb-modelSearch{box-sizing:border-box;width:100%;height:30px;padding:4px 28px 4px 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:20px;outline:none;}
+.dsh-nb-modelSearch::placeholder{color:var(--dsw-alias-label-caption);}
+.dsh-nb-modelSearch:focus{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-modelSearchClear{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}
+.dsh-nb-modelSearchClear:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-modelList{min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:1px;}
+.dsh-nb-modelGroupLabel{padding:7px 8px 3px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);font-weight:500;}
+.dsh-nb-modelOption{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:5px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:18px;text-align:left;cursor:pointer;outline:none;}
+.dsh-nb-modelOption:hover,.dsh-nb-modelOption.isActive{background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-modelOption:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
+.dsh-nb-modelOptionBody{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px;}
+.dsh-nb-modelOptionName{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;}
+.dsh-nb-modelOptionNameText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-modelOptionSub{font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dsh-nb-modelBadge{flex:none;display:inline-flex;align-items:center;padding:1px 5px;border-radius:6px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:14px;}
+.dsh-nb-modelCheck{flex:none;margin-left:auto;color:var(--dsw-alias-label-primary);}
+.dsh-nb-modelStatus{padding:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;}
+.dsh-nb-modelError{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:3px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;}
+.dsh-nb-modelWarning{padding:4px 8px;color:var(--dsw-alias-state-warn-label);font-size:11px;line-height:16px;}
+.dsh-nb-modelWarningInline{margin:0;color:var(--dsw-alias-state-warn-label);font-size:11px;line-height:16px;}
+.dsh-nb-modelRetry{padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;}
+.dsh-nb-modelFooter{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:4px 6px 2px;border-top:.5px solid var(--dsw-alias-border-l1);margin-top:3px;}
+.dsh-nb-modelFooterBtn{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;padding:3px 5px;border-radius:6px;cursor:pointer;}
+.dsh-nb-modelFooterBtn:hover:enabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dsh-nb-modelFooterBtn:disabled{opacity:.5;cursor:default;}
 .dsh-nb-numberInput{max-width:160px;}
 .dsh-nb-settingsTextarea{box-sizing:border-box;width:100%;min-height:92px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;resize:vertical;outline:none;}
 .dsh-nb-settingsTextarea:focus{border-color:var(--dsw-alias-state-business-primary);}

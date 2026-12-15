@@ -9,6 +9,7 @@
 import { Window } from 'happy-dom';
 import assert from 'node:assert';
 import { Editor } from '@tiptap/core';
+import { CellSelection } from '@tiptap/pm/tables';
 import { createEditorExtensions } from '../src/editor-extensions.js';
 
 const window = new Window({ url: 'https://localhost/' });
@@ -131,6 +132,44 @@ function roundTrip(markdown, label) {
   assert.equal(editor.getJSON().content[0].content[0].content.length, 3, 'addColumnAfter adds a column');
   editor.commands.deleteColumn();
   assert.equal(editor.getJSON().content[0].content[0].content.length, 2, 'deleteColumn removes a column');
+  // A CellSelection can merge two adjacent cells and split the merged cell again.
+  {
+    const cells = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') cells.push(pos);
+    });
+    editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, cells[0], cells[1])));
+    assert.equal(editor.can().mergeCells(), true, 'mergeCells is available for a multi-cell selection');
+    assert.equal(editor.commands.mergeCells(), true, 'mergeCells merges the selected cells');
+    let merged = 0;
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') merged += 1;
+    });
+    assert.equal(merged, 3, 'two adjacent cells merge into one');
+    const mergedMd = editor.getMarkdown();
+    assert.match(mergedMd, /<table[\s>]/, 'merged tables serialize as HTML');
+    assert.match(mergedMd, /colspan="2"/, 'merged table HTML keeps colspan');
+    editor.commands.setContent(mergedMd, { contentType: 'markdown' });
+    let mergedAfter = 0;
+    let span = 0;
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') mergedAfter += 1;
+      if (node.attrs && Number(node.attrs.colspan) === 2) span += 1;
+    });
+    assert.equal(mergedAfter, 3, 'reloading the HTML table keeps three cells');
+    assert.equal(span, 1, 'reloaded merged cell keeps colspan=2');
+    let firstCell = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (firstCell === -1 && (node.type.name === 'tableCell' || node.type.name === 'tableHeader')) firstCell = pos;
+    });
+    editor.commands.setTextSelection(firstCell + 2);
+    assert.equal(editor.commands.splitCell(), true, 'splitCell can split the merged cell');
+    let split = 0;
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') split += 1;
+    });
+    assert.equal(split, 4, 'splitCell restores two cells');
+  }
   const headerBefore = editor.isActive('tableHeader');
   editor.commands.toggleHeaderRow();
   assert.notEqual(editor.isActive('tableHeader'), headerBefore, 'toggleHeaderRow flips the header row');

@@ -13,6 +13,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { createEditorExtensions } from './editor-extensions.js';
+import { CellSelection } from '@tiptap/pm/tables';
 
 const h = React.createElement;
 
@@ -3437,6 +3438,7 @@ function createPlugin() {
       const tiptapHostRef = React.useRef(null);
       const suppressNativeMenuRef = React.useRef(false);
       const suppressTimerRef = React.useRef(null);
+      const suppressCellSelectionRef = React.useRef(null);
       const sourceRef = React.useRef(null);
       const editorRef = React.useRef(null);
       const lastMarkdownRef = React.useRef(note.content);
@@ -3527,6 +3529,13 @@ function createPlugin() {
           if (event.button !== 2) return;
           const target = event.target;
           if (!(target instanceof Element) || target.closest('td, th') === null) return;
+          // Remember a multi-cell selection before the browser/ProseMirror
+          // collapses it to the right-click position.
+          const selection = editor.state.selection;
+          suppressCellSelectionRef.current =
+            selection instanceof CellSelection
+              ? { anchor: selection.$anchorCell.pos, head: selection.$headCell.pos }
+              : null;
           suppressNativeMenuRef.current = true;
           editor.setEditable(false);
           if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
@@ -3534,6 +3543,7 @@ function createPlugin() {
           // onContextMenu handler has run. Restore anyway if none follows.
           suppressTimerRef.current = window.setTimeout(() => {
             suppressTimerRef.current = null;
+            suppressCellSelectionRef.current = null;
             if (suppressNativeMenuRef.current) {
               suppressNativeMenuRef.current = false;
               if (!editor.isDestroyed) editor.setEditable(true);
@@ -3547,6 +3557,7 @@ function createPlugin() {
             window.clearTimeout(suppressTimerRef.current);
             suppressTimerRef.current = null;
           }
+          suppressCellSelectionRef.current = null;
           if (suppressNativeMenuRef.current) {
             suppressNativeMenuRef.current = false;
             if (!editor.isDestroyed) editor.setEditable(true);
@@ -3757,6 +3768,8 @@ function createPlugin() {
         if (!(target instanceof Element) || target.closest('td, th') === null) return;
         event.preventDefault();
         const coords = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+        const savedCells = suppressCellSelectionRef.current;
+        suppressCellSelectionRef.current = null;
         const restore = () => {
           if (suppressTimerRef.current !== null) {
             window.clearTimeout(suppressTimerRef.current);
@@ -3765,6 +3778,21 @@ function createPlugin() {
           if (suppressNativeMenuRef.current) {
             suppressNativeMenuRef.current = false;
             if (!editor.isDestroyed) editor.setEditable(true);
+          }
+          if (editor.isDestroyed) return;
+          if (savedCells !== null) {
+            // Restore the multi-cell selection so Merge/Split stay available.
+            try {
+              const doc = editor.state.doc;
+              const anchor = Math.max(0, Math.min(savedCells.anchor, doc.content.size));
+              const head = Math.max(0, Math.min(savedCells.head, doc.content.size));
+              editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(doc, anchor, head)));
+              editor.view.focus();
+              setVersion((value) => value + 1);
+              return;
+            } catch (error) {
+              /* fall through to the caret at the click position */
+            }
           }
           if (coords) editor.chain().focus().setTextSelection(coords.pos).run();
         };

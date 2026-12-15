@@ -5,9 +5,10 @@
  * round-trip check (`tools/check-editor.mjs`) share the exact same extension
  * configuration and Markdown tokenizers.
  */
+import { generateHTML } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
-import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
+import { Table, TableRow, TableHeader, TableCell, renderTableToMarkdown } from '@tiptap/extension-table';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Image from '@tiptap/extension-image';
@@ -184,9 +185,37 @@ function htmlInlineMark(extension, tag) {
 const SubscriptMark = htmlInlineMark(Subscript, 'sub');
 const SuperscriptMark = htmlInlineMark(Superscript, 'sup');
 
+/** Markdown tables cannot express colspan/rowspan; such tables are saved as HTML. */
+function tableHasMergedCells(node) {
+  if (!node || !node.content) return false;
+  let merged = false;
+  node.content.forEach((row) => {
+    if (!row.content) return;
+    row.content.forEach((cell) => {
+      const attrs = cell.attrs || {};
+      if (Number(attrs.colspan || 1) > 1 || Number(attrs.rowspan || 1) > 1) merged = true;
+    });
+  });
+  return merged;
+}
+
 /** TipTap is headless; every visible control is ours and follows DSH tokens. */
 export function createEditorExtensions(t) {
-  return [
+  let extensions = null;
+  const NotebookTable = Table.extend({
+    renderMarkdown(node, h) {
+      if (!tableHasMergedCells(node)) return renderTableToMarkdown(node, h);
+      // A GFM pipe table would drop the merge and shift cells left. An HTML
+      // table keeps colspan/rowspan (the Markdown parser reads it back).
+      try {
+        const json = typeof node.toJSON === 'function' ? node.toJSON() : node;
+        return `\n${generateHTML({ type: 'doc', content: [json] }, extensions)}\n\n`;
+      } catch (error) {
+        return renderTableToMarkdown(node, h);
+      }
+    },
+  });
+  extensions = [
     StarterKit.configure({
       heading: false,
       paragraph: false,
@@ -196,7 +225,7 @@ export function createEditorExtensions(t) {
     AlignedHeading,
     TaskList,
     TaskItem.configure({ nested: true }),
-    Table.configure({ resizable: true, cellMinWidth: 80 }),
+    NotebookTable.configure({ resizable: true, cellMinWidth: 80 }),
     TableRow,
     TableHeader,
     TableCell,
@@ -210,5 +239,6 @@ export function createEditorExtensions(t) {
     Placeholder.configure({ placeholder: t('editorPlaceholder') }),
     Markdown,
   ];
+  return extensions;
 }
 

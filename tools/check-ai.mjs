@@ -23,6 +23,38 @@ const calls = [];
 let reply = '';
 
 const fakeLlm = {
+  listProviders: () => [
+    { id: 'deepseek-account', name: 'DeepSeek Account' },
+    { id: 'huggingface', name: 'huggingface' },
+  ],
+  async listModels(provider) {
+    if (provider === 'deepseek-account') {
+      return [
+        {
+          id: 'deepseek-chat',
+          name: 'DeepSeek Chat',
+          description: 'fast chat model',
+          badge: { text: { en: '1214', 'zh-TW': '1214' }, tone: 'neutral' },
+        },
+      ];
+    }
+    if (provider === 'huggingface') return [{ id: 'hf-model', name: 'HF Model' }];
+    return [];
+  },
+  async resolveModelInfo(provider, model) {
+    if (provider === 'huggingface' && model === 'hf-model') {
+      return {
+        reasoning: {
+          efforts: [
+            { id: 'low', name: 'Low' },
+            { id: 'high', name: 'High' },
+          ],
+          defaultEffort: 'high',
+        },
+      };
+    }
+    return {};
+  },
   async *stream(options) {
     calls.push(options);
     yield { type: 'text-delta', index: 0, text: reply };
@@ -112,12 +144,39 @@ try {
   await storage.createNote('舊資料夾', 'A');
   await storage.createNote(null, 'B');
 
-  const info = host.aiInfo();
+  const info = await host.aiInfo();
   assert.equal(info.available, true);
   assert.equal(info.model, 'deepseek-chat');
   assert.equal(info.provider, 'deepseek-account');
   assert.equal(info.modelLabel, 'deepseek-account/deepseek-chat');
+  assert.equal(info.source, 'chat');
   assert.deepEqual(info.protectedFolders, ['學習問答']);
+
+  // Available models mirror the chat composer: live providers, models, badges and reasoning metadata.
+  const catalog = await host.aiCatalog();
+  assert.deepEqual(catalog.groups.map((group) => group.id), ['deepseek-account', 'huggingface']);
+  assert.deepEqual(catalog.groups[0].models[0], {
+    id: 'deepseek-chat',
+    name: 'DeepSeek Chat',
+    description: 'fast chat model',
+    badge: { text: { en: '1214', 'zh-TW': '1214' }, tone: 'neutral' },
+  });
+  assert.deepEqual(catalog.groups[1].models[0], {
+    id: 'hf-model',
+    name: 'HF Model',
+    reasoning: {
+      efforts: [
+        { id: 'low', name: 'Low' },
+        { id: 'high', name: 'High' },
+      ],
+      defaultEffort: 'high',
+    },
+  });
+  assert.deepEqual(catalog.default, { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' });
+  assert.deepEqual(catalog.failures, []);
+  const catalogReply = await host.handle('ai.catalog', {});
+  assert.equal(catalogReply.ok, true);
+  assert.equal(catalogReply.value.groups.length, 2);
 
   // editor.status exposes the version metadata without hitting the network.
   const status = await host.handle('editor.status', {});
@@ -156,6 +215,47 @@ try {
   // Protected folder is read-only for AI, and unknown actions are rejected.
   await expectCode(host.aiOptimize({ path: '學習問答/Tutor note.md', action: 'proofread' }), 'notebook/protected');
   await expectCode(host.aiOptimize({ path: 'Messy.md', action: 'nope' }), 'notebook/invalid-request');
+
+  // A model pinned in Settings → Notes overrides the chat model (including its default effort).
+  const currentSettings = await host.settings.read();
+  await host.handle('settings.write', {
+    local: currentSettings.local,
+    sync: currentSettings.sync,
+    search: currentSettings.search,
+    notes: { ...currentSettings.notes, aiModel: { provider: 'huggingface', model: 'hf-model', reasoningEffort: 'high' } },
+  });
+  const pinnedInfo = await host.aiInfo();
+  assert.equal(pinnedInfo.available, true);
+  assert.equal(pinnedInfo.provider, 'huggingface');
+  assert.equal(pinnedInfo.model, 'hf-model');
+  assert.equal(pinnedInfo.reasoningEffort, 'high');
+  assert.equal(pinnedInfo.source, 'note');
+  reply = '---\n# 已固定模型\n---';
+  const pinnedOptimized = await host.aiOptimize({ path: 'Messy.md', action: 'proofread' });
+  assert.equal(pinnedOptimized.model, 'huggingface/hf-model');
+  assert.equal(pinnedOptimized.markdown, '# 已固定模型');
+  assert.equal(calls.at(-1).provider, 'huggingface');
+  assert.equal(calls.at(-1).model, 'hf-model');
+  assert.equal(calls.at(-1).reasoningEffort, 'high');
+  // A pinned provider that is no longer registered falls back to the chat model.
+  const pinnedSettings = await host.settings.read();
+  await host.handle('settings.write', {
+    local: pinnedSettings.local,
+    sync: pinnedSettings.sync,
+    search: pinnedSettings.search,
+    notes: { ...pinnedSettings.notes, aiModel: { provider: 'removed-provider', model: 'gone' } },
+  });
+  const fallbackInfo = await host.aiInfo();
+  assert.equal(fallbackInfo.available, true);
+  assert.equal(fallbackInfo.provider, 'deepseek-account');
+  assert.equal(fallbackInfo.model, 'deepseek-chat');
+  assert.equal(fallbackInfo.source, 'chat');
+  await host.handle('settings.write', {
+    local: pinnedSettings.local,
+    sync: pinnedSettings.sync,
+    search: pinnedSettings.search,
+    notes: { ...pinnedSettings.notes, aiModel: null },
+  });
 
   // Organise: model tries to touch the protected folder; validation drops it.
   reply = JSON.stringify({
@@ -203,7 +303,8 @@ try {
 
   // Missing services → unavailable without throwing.
   const offline = new NotebookHost({ dshHome: path.join(temporary, 'other'), version: '1.0.0', tiptapVersion: '3.35.2' });
-  assert.equal(offline.aiInfo().available, false);
+  assert.equal((await offline.aiInfo()).available, false);
+  await expectCode(offline.aiCatalog(), 'notebook/ai-unavailable');
   await expectCode(offline.aiOptimize({ path: 'X.md', action: 'proofread' }), 'notebook/ai-unavailable');
 } finally {
   await fs.rm(temporary, { recursive: true, force: true });

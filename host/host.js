@@ -118,34 +118,75 @@ export class NotebookHost {
     };
   }
 
-  /** Resolve the DSH model selected in the chat composer (the app default). */
-  aiContext() {
+  /**
+   * Resolve the model for AI features: a model pinned in Settings → Notes
+   * when one is set, otherwise the model selected in the chat composer.
+   * A pinned selection whose provider is no longer registered falls back to
+   * the chat model so AI never targets a provider the user is not using.
+   */
+  async aiContext() {
+    await this.ensureSettings();
     let llm = null;
     let defaultModel = null;
-    let selection = null;
     try {
       llm = typeof this.services.llm === 'function' ? this.services.llm() : null;
       defaultModel = typeof this.services.defaultModel === 'function' ? this.services.defaultModel() : null;
-      selection = defaultModel && typeof defaultModel.currentSelection === 'function' ? defaultModel.currentSelection() : null;
     } catch (error) {
       llm = null;
-      selection = null;
+      defaultModel = null;
+    }
+    const notes = typeof this.settings.getNotes === 'function' ? this.settings.getNotes() : null;
+    const saved = notes && notes.aiModel && typeof notes.aiModel === 'object' ? notes.aiModel : null;
+    let selection = null;
+    let source = 'chat';
+    if (saved) {
+      let providerAvailable = true;
+      if (llm && typeof llm.listProviders === 'function') {
+        try {
+          const providers = llm.listProviders();
+          providerAvailable =
+            Array.isArray(providers) && providers.some((provider) => provider && provider.id === saved.provider);
+        } catch (error) {
+          providerAvailable = false;
+        }
+      }
+      if (providerAvailable) {
+        selection = { provider: saved.provider, model: saved.model };
+        if (typeof saved.reasoningEffort === 'string' && saved.reasoningEffort !== '') {
+          selection.reasoningEffort = saved.reasoningEffort;
+        }
+        source = 'note';
+      }
+    }
+    if (selection === null) {
+      try {
+        selection =
+          defaultModel && typeof defaultModel.currentSelection === 'function'
+            ? defaultModel.currentSelection()
+            : null;
+      } catch (error) {
+        selection = null;
+      }
     }
     if (llm === null || llm === undefined || selection === null || !selection.provider || !selection.model) {
-      throw new NotebookError('notebook/ai-unavailable', 'AI model is not configured. Choose a model in the chat composer first.');
+      throw new NotebookError(
+        'notebook/ai-unavailable',
+        'AI model is not configured. Choose a model in Settings → Notes or the chat composer.',
+      );
     }
-    return { llm, selection };
+    return { llm, selection, source };
   }
 
-  aiInfo() {
+  async aiInfo() {
     try {
-      const { selection } = this.aiContext();
+      const { selection, source } = await this.aiContext();
       return {
         available: true,
         provider: selection.provider,
         model: selection.model,
         reasoningEffort: selection.reasoningEffort ?? null,
         modelLabel: `${selection.provider}/${selection.model}`,
+        source,
         protectedFolders: PROTECTED_FOLDERS.slice(),
       };
     } catch (error) {
@@ -155,10 +196,101 @@ export class NotebookHost {
         model: null,
         reasoningEffort: null,
         modelLabel: '',
+        source: null,
         protectedFolders: PROTECTED_FOLDERS.slice(),
         error: error instanceof Error ? error.message : String(error),
       };
     }
+  }
+
+  /**
+   * Describe the currently available AI models (providers the user is signed
+   * in to / has configured) for the Settings → Notes model picker. Mirrors
+   * the model catalog the chat composer uses.
+   */
+  async aiCatalog() {
+    await this.ensureSettings();
+    let llm = null;
+    try {
+      llm = typeof this.services.llm === 'function' ? this.services.llm() : null;
+    } catch (error) {
+      llm = null;
+    }
+    if (llm === null || llm === undefined || typeof llm.listProviders !== 'function') {
+      throw new NotebookError('notebook/ai-unavailable', 'AI model list is unavailable.');
+    }
+    let providers = [];
+    try {
+      providers = llm.listProviders();
+    } catch (error) {
+      throw new NotebookError('notebook/ai-unavailable', 'Could not list AI providers.');
+    }
+    const groups = [];
+    const failures = [];
+    for (const provider of Array.isArray(providers) ? providers : []) {
+      const id = provider && typeof provider.id === 'string' ? provider.id : '';
+      if (id === '') continue;
+      const name = provider && typeof provider.name === 'string' && provider.name !== '' ? provider.name : id;
+      try {
+        if (typeof llm.listModels !== 'function') throw new Error('Model listing is unavailable.');
+        const listed = await llm.listModels(id);
+        if (!Array.isArray(listed)) throw new Error('Provider returned no model list.');
+        const entries = await Promise.all(
+          listed.map(async (model) => {
+            if (!model || typeof model.id !== 'string' || model.id === '') return null;
+            const entry = {
+              id: model.id,
+              name: typeof model.name === 'string' && model.name !== '' ? model.name : model.id,
+            };
+            if (typeof model.description === 'string' && model.description !== '') entry.description = model.description;
+            if (model.badge && typeof model.badge === 'object') {
+              entry.badge = { text: model.badge.text, tone: model.badge.tone };
+            }
+            if (typeof llm.resolveModelInfo === 'function') {
+              try {
+                const resolved = await llm.resolveModelInfo(id, model.id);
+                if (resolved && resolved.reasoning) {
+                  entry.reasoning = {
+                    efforts: Array.isArray(resolved.reasoning.efforts)
+                      ? resolved.reasoning.efforts.map((effort) => ({
+                          id: effort.id,
+                          name: effort.name,
+                          ...(typeof effort.description === 'string' ? { description: effort.description } : {}),
+                        }))
+                      : [],
+                    ...(typeof resolved.reasoning.defaultEffort === 'string'
+                      ? { defaultEffort: resolved.reasoning.defaultEffort }
+                      : {}),
+                  };
+                }
+              } catch (error) {
+                /* keep the model selectable using the adapter defaults */
+              }
+            }
+            return entry;
+          }),
+        );
+        const models = entries.filter(Boolean);
+        if (models.length > 0) groups.push({ id, name, models });
+      } catch (error) {
+        failures.push({ id, name, message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    let fallback = null;
+    try {
+      const defaultModel = typeof this.services.defaultModel === 'function' ? this.services.defaultModel() : null;
+      const selection =
+        defaultModel && typeof defaultModel.currentSelection === 'function'
+          ? defaultModel.currentSelection()
+          : null;
+      if (selection && selection.provider && selection.model) {
+        fallback = { provider: selection.provider, model: selection.model };
+        if (selection.reasoningEffort !== undefined) fallback.reasoningEffort = selection.reasoningEffort;
+      }
+    } catch (error) {
+      fallback = null;
+    }
+    return { groups, failures, default: fallback };
   }
 
   /** Run one one-shot model call through the DSH llm service. */
@@ -209,7 +341,7 @@ export class NotebookHost {
     if (!Object.prototype.hasOwnProperty.call(OPTIMIZE_ACTIONS, action)) {
       throw new NotebookError('notebook/invalid-request', 'Unknown AI action.');
     }
-    const context = this.aiContext();
+    const context = await this.aiContext();
     const note = await storage.readNote(target);
     const messages = buildOptimizeMessages(action, noteTitle(target), note.content);
     const raw = await this.streamAi(context, messages);
@@ -235,7 +367,7 @@ export class NotebookHost {
         notes.push(item);
       }
     }
-    const context = this.aiContext();
+    const context = await this.aiContext();
     const messages = buildOrganizeMessages({ folders: tree.folders, notes });
     const raw = await this.streamAi(context, messages);
     let plan;
@@ -352,7 +484,9 @@ export class NotebookHost {
         case 'editor.checkUpdate':
           return { ok: true, value: await this.checkTiptapUpdate() };
         case 'ai.info':
-          return { ok: true, value: this.aiInfo() };
+          return { ok: true, value: await this.aiInfo() };
+        case 'ai.catalog':
+          return { ok: true, value: await this.aiCatalog() };
         case 'ai.optimize':
           return { ok: true, value: await this.aiOptimize(body) };
         case 'ai.organize':

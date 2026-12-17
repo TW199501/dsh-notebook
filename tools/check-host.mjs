@@ -50,6 +50,7 @@ try {
     autosaveMs: 800,
     sort: 'updated-desc',
     template: '',
+    aiModel: null,
   });
   const savedNotes = await settings.write({
     local: { dir: customRoot },
@@ -61,6 +62,7 @@ try {
       autosaveMs: 1,
       sort: 'title-asc',
       template: 'x'.repeat(25000),
+      aiModel: { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high', ignored: 'x' },
     },
   });
   assert.equal(savedNotes.notes.defaultMode, 'markdown');
@@ -69,8 +71,19 @@ try {
   assert.equal(savedNotes.notes.autosaveMs, 300);
   assert.equal(savedNotes.notes.sort, 'title-asc');
   assert.equal(savedNotes.notes.template.length, 20000);
+  assert.deepEqual(savedNotes.notes.aiModel, { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' });
   const reloadedSettings = await new SettingsStore({ dshHome: temporary }).load();
   assert.deepEqual(reloadedSettings.notes, savedNotes.notes);
+  // An incomplete model selection is ignored, while the rest of the note settings survive.
+  const clearedNotes = await settings.write({
+    local: { dir: customRoot },
+    sync: { provider: 'off' },
+    notes: { defaultMode: 'markdown', fontSize: 16, aiModel: { provider: '  ', model: 'deepseek-chat' } },
+  });
+  assert.equal(clearedNotes.notes.aiModel, null);
+  assert.equal(clearedNotes.notes.defaultMode, 'markdown');
+  assert.equal(clearedNotes.notes.fontSize, 16);
+  assert.equal(settings.getNotes().aiModel, null);
 
   // --- storage ------------------------------------------------------------
   const storage = new NotebookStorage({ root: customRoot });

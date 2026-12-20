@@ -252,6 +252,10 @@ check(dictionaries.has('notebook'), 'the notebook locale namespace was not regis
 const dicts = dictionaries.get('notebook') ?? {};
 for (const locale of ['en', 'zh', 'zh-TW']) {
   check(typeof dicts[locale]?.panel === 'string' && dicts[locale].panel !== '', `locale ${locale} has no panel label`);
+  check(typeof dicts[locale]?.settingsLineWidthAuto === 'string', `locale ${locale} has no auto line-width label`);
+  check(typeof dicts[locale]?.settingsStartUpdate === 'string', `locale ${locale} has no TipTap update button label`);
+  check(typeof dicts[locale]?.settingsGuideFields === 'string', `locale ${locale} has no setup-guide labels`);
+  check(typeof dicts[locale]?.downloadSaved === 'string', `locale ${locale} has no download toast label`);
 }
 check(registrations.length === 2, `expected 2 slot registrations, got ${registrations.length}`);
 const main = registrations.find((entry) => entry.options.name === 'main');
@@ -276,6 +280,8 @@ if (store !== undefined) {
   await waitFor(() => store.getSnapshot().loading === false && store.getSnapshot().notes.length === 1);
   const seeded = store.getSnapshot();
   check(seeded.notes.length === 1, 'the first-run remote seed did not create exactly one note');
+  check(seeded.notesSettings?.lineWidthMode === 'auto', 'the default editor line width mode should be auto');
+  check(seeded.notesSettings?.lineWidth === 780, 'the default custom line width fallback should be 780');
   check(notebookFiles.size === 1, 'the first-run seed did not reach the remote file layer');
   check(seeded.treeCollapsed === false, 'the notebook contents should start expanded');
   check(seeded.treeWidth === 272, `the default contents width is ${seeded.treeWidth}, expected 272`);

@@ -17,6 +17,8 @@ import { SettingsStore } from './settings.js';
 import { NotebookStorage } from './storage.js';
 import { SearchManager } from './search.js';
 import { SyncManager } from './sync.js';
+import { downloadsDirectory, revealInFileManager, writeDownload } from './downloads.js';
+import { EditorUpdateDispatcher } from './editor-update.js';
 
 function asRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -32,13 +34,25 @@ function rpcFailure(error) {
 
 export class NotebookHost {
   /**
-   * @param {{ dshHome: string, version: string, tiptapVersion?: string }} options
+   * @param {{ dshHome: string, version: string, tiptapVersion?: string, downloadsDir?: string }} options
    */
   constructor(options) {
     this.dshHome = options.dshHome;
     this.version = options.version;
     this.tiptapVersion = typeof options.tiptapVersion === 'string' ? options.tiptapVersion : '';
     this.tiptapCheck = null;
+    this.editorUpdater =
+      options.editorUpdater ??
+      new EditorUpdateDispatcher({
+        getToken: async () => {
+          try {
+            const values = await this.settings.secretValues('github');
+            return typeof values.token === 'string' && values.token !== '' ? values.token : null;
+          } catch (error) {
+            return null;
+          }
+        },
+      });
     this.services = options.services ?? {};
     this.settings = new SettingsStore({ dshHome: options.dshHome, credentials: options.credentials });
     this.storage = null;
@@ -48,6 +62,10 @@ export class NotebookHost {
     this.storageReady = null;
     this.root = path.join(options.dshHome, 'notebook', 'notes');
     this.rootListeners = new Set();
+    // Tests may inject a temporary folder; production resolves the real
+    // per-user Downloads directory through os.homedir() at download time.
+    this.downloadsDir = typeof options.downloadsDir === 'string' ? options.downloadsDir : null;
+    this.lastDownloadPath = null;
   }
 
   /**
@@ -473,6 +491,47 @@ export class NotebookHost {
     return { current, latest, updateAvailable, checkedAt, error };
   }
 
+  /** Write the current note into the OS Downloads folder, never overwriting. */
+  async downloadNote(body) {
+    const storage = await this.ensureStorage();
+    const relative = typeof body?.path === 'string' ? body.path : '';
+    const note = await storage.readNote(relative);
+    const directory = this.downloadsDir ?? downloadsDirectory();
+    const saved = await writeDownload({ title: noteTitle(relative), content: note.content, directory });
+    this.lastDownloadPath = saved.path;
+    return saved;
+  }
+
+  /** Reveal the file from the most recent download in Finder / Explorer. */
+  async revealLastDownload() {
+    if (this.lastDownloadPath === null) {
+      throw new NotebookError('notebook/download-not-found', 'No downloaded file is available to reveal.');
+    }
+    await revealInFileManager(this.lastDownloadPath);
+    return { ok: true, path: this.lastDownloadPath };
+  }
+
+  /** Trigger update → rebuild → checks → PR for the latest TipTap version. */
+  async startTiptapUpdate() {
+    await this.ensureSettings();
+    const check = this.tiptapCheck;
+    if (check === null || check.updateAvailable !== true || typeof check.latest !== 'string' || check.latest === '') {
+      throw new NotebookError('notebook/update-unavailable', 'There is no newer TipTap version to update to.');
+    }
+    const existing = this.editorUpdater.status();
+    if (existing.state === 'success' && existing.targetVersion === check.latest) return existing;
+    return await this.editorUpdater.dispatch({
+      currentVersion: this.tiptapVersion,
+      targetVersion: check.latest,
+    });
+  }
+
+  /** Refresh and return the current/last update workflow attempt. */
+  async tiptapUpdateStatus() {
+    await this.ensureSettings();
+    return await this.editorUpdater.refresh();
+  }
+
   async handle(endpoint, payload) {
     const body = asRecord(payload);
     try {
@@ -483,6 +542,10 @@ export class NotebookHost {
           return { ok: true, value: this.editorStatus() };
         case 'editor.checkUpdate':
           return { ok: true, value: await this.checkTiptapUpdate() };
+        case 'editor.startUpdate':
+          return { ok: true, value: await this.startTiptapUpdate() };
+        case 'editor.updateStatus':
+          return { ok: true, value: await this.tiptapUpdateStatus() };
         case 'ai.info':
           return { ok: true, value: await this.aiInfo() };
         case 'ai.catalog':
@@ -581,6 +644,10 @@ export class NotebookHost {
           this.search?.noteRemoved(body.path);
           return { ok: true, value };
         }
+        case 'note.download':
+          return { ok: true, value: await this.downloadNote(body) };
+        case 'note.revealDownload':
+          return { ok: true, value: await this.revealLastDownload() };
         case 'folder.create': {
           const value = await storage.createFolder(body.parent ?? null, body.name);
           this.sync?.noteChanged();

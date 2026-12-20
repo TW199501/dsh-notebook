@@ -22,6 +22,10 @@
 - `notes.lineWidth` 由數字擴充為搭配 `notes.lineWidthMode: 'auto' | 'custom'`；舊資料沒有 `lineWidthMode` 時視為舊版：720／780 改為 auto，其餘數字改為 custom。明確寫入 `lineWidthMode: 'custom'` 的 780 不會再被移轉。
 - 無新增執行期相依；仍以 `lib/client.js` 預先打包。DSH Host 程式有變更，更新後需重啟 DSH（或重新載入外掛）才會載入。
 
+### 修正
+
+- 修正 `update-editor.yml` 在 pnpm 11 的 `ERR_PNPM_IGNORED_BUILDS`（CI 未核准 esbuild 的安裝腳本）：改以 `pnpm install --no-frozen-lockfile --ignore-scripts` 安裝；esbuild 的原生執行檔來自 optional dependency，`node build.mjs` 不受影響。這是實機按「立即更新並發版」時發現的既有 workflow 問題。
+
 ### 測試與文件
 
 - 新增 `tools/check-guides.mjs`：五份教學的欄位名稱、範例、欄位錨點與 `?` 對應；納入 CI。

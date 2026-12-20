@@ -24,7 +24,7 @@
 
 ### 修正
 
-- 修正 `update-editor.yml` 在 pnpm 11 的 `ERR_PNPM_IGNORED_BUILDS`（CI 未核准 esbuild 的安裝腳本）：改以 `pnpm install --no-frozen-lockfile --ignore-scripts` 安裝；esbuild 的原生執行檔來自 optional dependency，`node build.mjs` 不受影響。這是實機按「立即更新並發版」時發現的既有 workflow 問題。
+- 修正 `update-editor.yml` 在 pnpm 11 的 `ERR_PNPM_IGNORED_BUILDS`（CI 未核准 esbuild 的安裝腳本）：改以 `pnpm install --no-frozen-lockfile --ignore-scripts` 安裝；esbuild 的原生執行檔來自 optional dependency，`node build.mjs` 不受影響。另外 repo 的 GitHub Actions 設定已開啟 **Allow GitHub Actions to create and approve pull requests**，否則 workflow 的 `GITHUB_TOKEN` 無法建立 PR。這兩項都是實機按「立即更新並發版」時發現的既有 workflow 設定問題。
 
 ### 測試與文件
 

@@ -168,7 +168,7 @@ pnpm run check                           # verify / registration / pack
 2. **Markdown round-trip**：開一篇既有筆記、編輯、切到「Markdown 原始碼」確認格式沒有被意外改寫；重要的巢狀結構要另外試。
 3. **bundle 大小**：目前約 0.58 MiB；大幅變動時先看 release notes 與實際畫面，再升外掛版本、開 PR。
 
-自動化：`.github/workflows/update-editor.yml` 每週一 UTC 02:00 檢查 npm；有新版時會整組釘版本、重建 bundle、跑檢查，並自動開一個 `chore/update-tiptap-<版本>` PR 到 `dev`（合併前請自行升外掛版本）。也可以在「儲存設定 → 筆記 → 關於」按 **立即更新並發版**（或從 GitHub Actions 頁面手動按 Run workflow）；兩者共用同一個 workflow，只會開 PR，不會直接發版或合併。
+自動化：`.github/workflows/update-editor.yml` 每週一 UTC 02:00 檢查 npm；有新版時會整組釘版本、重建 bundle、跑檢查，並自動開一個 `chore/update-tiptap-<版本>` PR 到 `dev`（合併前請自行升外掛版本）。也可以在「儲存設定 → 筆記 → 關於」按 **立即更新並發版**（或從 GitHub Actions 頁面手動按 Run workflow）；兩者共用同一個 workflow，只會開 PR，不會直接發版或合併。這個 workflow 需要 repo 的 GitHub Actions 設定允許建立 PR（Settings → Actions → General → Workflow permissions → **Allow GitHub Actions to create and approve pull requests**）；本專案已開啟此設定。
 
 ## 分支與發佈
 

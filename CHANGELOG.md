@@ -2,6 +2,31 @@
 
 本專案依語意化版本；版本 tag 為 `v<package.json version>`。更早版本的完整說明在 [GitHub Releases](https://github.com/TW199501/dsh-notebook/releases)。
 
+## [1.6.0] — 2026-12-20
+
+### 新功能與改善
+
+- **表格右鍵選單最上方加入「剪下／複製／貼上／純文字貼上」**，以分隔線與原本的列／欄操作分開；快捷鍵提示依作業系統顯示（macOS `⌘X`／`⌘C`／`⌘V`／`⌘⇧V`，其他系統 `Ctrl+X`／`Ctrl+C`／`Ctrl+V`／`Ctrl+Shift+V`），並新增剪下、貼上圖示。
+- 文字選取可直接從右鍵選單剪下／複製：右鍵點在選取範圍內時保留原本的文字選取（以前會被縮成點擊位置的游標），讓「剪下／複製」可用；沒有非空選取時兩個項目停用。
+- 多格 `CellSelection` 複製透過 `EditorView.serializeForClipboard` 取得與 ProseMirror 原生 copy 相同的 HTML（保留 `data-pm-slice` 與表格結構），純文字口味另外轉成 TSV（Tab 分隔欄、換行分隔列），貼到 Excel／Google Sheets／Numbers 或 HTML 表格都對齊。
+- 多格剪下先複製再 `deleteSelection()`：只清空所選儲存格的內容，列與欄的數量不變。
+- 多格貼上沿用 ProseMirror 的 `paste` 事件流程（`transformPasted`、`tableEditing` 的 `handlePaste`）：從目前儲存格開始填入，多出的範圍照原本表格行為處理。「純文字貼上」使用 `EditorView.pasteText`（preferPlain），丟掉格式只留文字。
+- 新增共用 helper `src/clipboard.js`：`clipboardShortcut`、`clipboardMenuDisabled`、`serializeClipboardPayload`、`writeClipboardPayload`、`readClipboardPayload`、`dispatchPasteEvent`、`copyEditorSelection`、`cutEditorSelection`、`pasteFromClipboard`。
+- 剪貼簿讀取失敗或內容是空的時候不會默默無反應：「貼上」會顯示「無法讀取剪貼簿，請改用 ⌘V 貼上。」或「剪貼簿是空的，請改用 ⌘V 貼上。」；寫入失敗也有提示。
+
+### Harness 剪貼簿實測
+
+- DSH 0.3.0-rc.4 未提供外掛可用的宿主端文字剪貼簿 API：桌面版 main process 只有 `clipboardImageRead` 的 IPC，權限 handler 對非 media 權限回 true；因此使用 `navigator.clipboard.write()`（同時寫 `text/html`、`text/plain`）與 `navigator.clipboard.read()`。
+- **document 有焦點時**：實測 async Clipboard API 可寫入 HTML（原始 `data-pm-slice`）與純文字，`read()` 也能取回 HTML＋純文字；複製 3 個儲存格再於另一列「貼上」會從目前儲存格填入三個欄位，第 4 欄保留。
+- **document 失焦時**（自動化以 window-directed 點擊操作）：`clipboard.write()` 拋 `NotAllowedError: Document is not focused.`，改用 `document.execCommand('copy')` fallback 仍可寫入 macOS 剪貼簿的 HTML 與純文字；`clipboard.read()` 被拒時畫面顯示請改用 ⌘V 的提示。真實使用者點在已聚焦的編輯器上時走 async API；一旦被拒或失焦仍會看到明確提示，不會靜默失敗。
+- 表格以外按右鍵維持 DSH／原生選單（`openTableMenu` 只在 `td, th` 攔截），沒有另外的自訂選單需要補。
+
+### 測試與文件
+
+- 新增 `tools/check-clipboard.mjs`（納入 `pnpm check`）：快捷鍵文案、無選取時剪下／複製停用、單格文字複製貼上、多格 table→table、TSV 純文字、多格剪下後列欄數不變、純文字貼上不留 mark、空白／被拒剪貼簿 reason。
+- README、locale 版本、tools/README 與 CHANGELOG 更新；版本 `1.5.0` → `1.6.0`。
+- 在 DSH 0.3.0-rc.4 實機操作與截圖：新選單版面（無選取時剪下／複製反灰）、文字選取複製、多格複製、多格貼上、多格剪下、純文字貼上。
+
 ## [1.5.0] — 2026-12-20
 
 ### 新功能與改善

@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，筆記就是磁碟上的 `.md` 檔、資料夾就是目錄。以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供完整的 Markdown 格式（粗斜體、底線、標題 H1–H6、對齊、螢光筆、文字顏色、上下標、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕）；另保留 Markdown 原始碼模式。支援以目前 DSH 對話模型（或「儲存設定 → 筆記」指定的可用模型）預覽並套用 **AI 優化筆記** 與 **AI 整理資料夾**，小老師的「學習問答」資料夾對 AI 唯讀。
 
-- 版本 `1.5.0`：**儲存設定 → 設定說明** 改為五種儲存方式的可折疊逐步教學（欄位填寫範例、常見錯誤、每個欄位旁的 `?` 可跳到對應段落）；**編輯區行寬** 改為「自動（auto）」預設並保留自訂 px；**關於 → TipTap 更新** 可按「立即更新並發版」觸發 GitHub Actions 更新工作流（含確認、狀態與 run 連結；只開 PR，不直接發版）；**下載** 改為存到作業系統的 Downloads 資料夾、自動避開同名檔案並可在 Finder／檔案總管顯示。
+- 版本 `1.6.0`：**表格右鍵選單** 最上方新增「剪下／複製／貼上／純文字貼上」與依作業系統顯示的快捷鍵提示；支援一般文字選取與多格儲存格選取，多格複製的 HTML 保留表格結構、純文字為 Tab 分隔的 TSV，多格剪下只清空內容、不刪列欄。
 - 以 DeepSeek Harness `0.3.0-rc.4` 的 Web 用戶端模組表建置（頁面提供 React 19.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機磁碟（預設 `$DSH_HOME/notebook/notes`）的 Markdown 檔與目錄；Host 半提供 `/notebook` RPC，Client 透過已認證的 connection 通道讀寫。
 
@@ -14,7 +14,8 @@
 - **資料夾樹**：新增資料夾／子資料夾、重新命名、刪除（含內容確認）、展開收合、搜尋；目錄欄可一鍵收成窄條，讓編輯區變寬，也能拖曳右側分隔線調整寬度（雙擊分隔線回到預設 272px）。收合狀態與寬度會記住。
 - **Markdown 筆記**：新增、重新命名、刪除；把筆記拖到資料夾（或根層）即移動。
 - **TipTap 所見即所得編輯器**：粗體、底線、斜體、刪除線、標題（H1–H3 直接顯示，H4–H6 在「更多」選單）、引用、無序／有序／待辦清單、行內程式碼、程式碼區塊、分隔線、表格、連結、圖片網址、復原／重做、全螢幕。**「更多」選單**另有對齊（左／中／右／兩端）、螢光筆、文字顏色、上標／下標與清除格式。工具列與圖示按鈕都有主題化的 tooltip；右上角以圖示切換 Markdown 原始碼模式。
-- **表格編輯**：表格可拖曳欄位邊界調整欄寬；在表格內按右鍵開啟選單，可新增列／欄（上／下、左／右）、刪除列／欄／表格、合併／分割儲存格、切換標題列。有合併儲存格（colspan／rowspan）的表格在 `.md` 中會以 HTML `<table>` 儲存（GFM 表格無法表達合併）；分割回一般儲存格後會再存回 Markdown 表格。
+- **表格編輯**：表格可拖曳欄位邊界調整欄寬；在表格內按右鍵開啟選單，可新增列／欄（上／下、左／右）、刪除列／欄／表格、合併／分割儲存格、切換標題列。有合併儲存格（colspan／rowspan）的表格在 `.md` 中會以 HTML `<table>` 儲存（GFM 表格無法表達合併）；分割回一般儲存格後會再存回 Markdown 表格。 右鍵選單最上方另有 **剪下／複製／貼上／純文字貼上**：文字選取與多格 CellSelection 都支援；多格複製同時寫入 HTML 表格與 Tab／換行分隔的純文字（可直接貼到 Excel／Google Sheets／Numbers），多格剪下只清空所選儲存格、不刪列欄；貼上沿用 ProseMirror 的 paste pipeline。
+- **表格右鍵剪貼簿與 Harness 權限**：DSH 0.3.0-rc.4 目前沒有提供外掛可用的宿主端文字剪貼簿 API，因此使用瀏覽器的 `navigator.clipboard`。`document` 有焦點時，`navigator.clipboard.write()`（同時寫入 `text/html` 與 `text/plain`）與 `read()` 實測可成功；document 失焦時，`write()` 會被拒並拋出 `NotAllowedError: Document is not focused.`，此時改用 `document.execCommand('copy')` fallback 仍可寫入剪貼簿（macOS 實測 HTML 與純文字皆有）。`read()` 被拒或剪貼簿是空的時候，畫面會顯示「無法讀取剪貼簿，請改用 ⌘V 貼上。」或「剪貼簿是空的，請改用 ⌘V 貼上。」，不會默默無反應；遇到這個提示時，請直接在編輯器按 ⌘V／Ctrl+V。
 - **筆記預設設定**：在「儲存設定 → 筆記」分頁可設定預設檢視模式（所見即所得／Markdown）、**AI 模型**、編輯區字級與行寬、自動儲存間隔、筆記排序（更新時間／標題）與新筆記範本（支援 `{{title}}`、`{{date}}`）。行寬預設是 **自動（auto）**：編輯區會跟隨窗格寬度（大螢幕上限 1040px）；切到「自訂 px」可輸入 480–1200px。舊版儲存的 720／780 會自動改為 auto，其他自訂值保留。「關於」區塊同時顯示外掛版本、TipTap 版本與更新控制。
 - **AI 模型選擇**：在「儲存設定 → 筆記 → AI 模型」可選擇 AI 優化／整理要用的模型；預設是「跟隨對話視窗模型」。下拉選單比照對話窗左下的模型選擇樣式（可搜尋、依 provider 分組、目前項目打勾），而且**只列出目前登入或已設定的 AI 模型**；指定的 provider 之後若不再可用，AI 會退回使用對話視窗目前的模型。
 - **自動儲存**：停止輸入後寫入，頁尾顯示「儲存中…／已儲存 HH:MM」、字元數與行數；工具列的儲存鍵與 `⌘S`／`Ctrl+S` 可立即寫入。
@@ -37,8 +38,8 @@
 - **命令列**：
 
   ```sh
-  # 安裝已發佈的 1.5.0
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.5.0
+  # 安裝已發佈的 1.6.0
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.6.0
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。
@@ -62,8 +63,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-notebook
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-notebook-1.5.0.tgz（內容由 package.json 的 files 決定）
-dsh plugin --profile desktop add ./dsh-notebook-1.5.0.tgz
+pnpm pack            # 產生 dsh-notebook-1.6.0.tgz（內容由 package.json 的 files 決定）
+dsh plugin --profile desktop add ./dsh-notebook-1.6.0.tgz
 ```
 
 ## 使用

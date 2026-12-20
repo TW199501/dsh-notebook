@@ -11,6 +11,7 @@ import path from 'node:path';
 import { NotebookHost } from '../host/host.js';
 import { SettingsStore } from '../host/settings.js';
 import { NotebookStorage, contentVersion } from '../host/storage.js';
+import { downloadFileName, fileManagerCommand, writeDownload } from '../host/downloads.js';
 
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-notebook-host-'));
 
@@ -46,7 +47,8 @@ try {
   assert.deepEqual(initial.notes, {
     defaultMode: 'wysiwyg',
     fontSize: 15,
-    lineWidth: 720,
+    lineWidth: 780,
+    lineWidthMode: 'auto',
     autosaveMs: 800,
     sort: 'updated-desc',
     template: '',
@@ -68,6 +70,7 @@ try {
   assert.equal(savedNotes.notes.defaultMode, 'markdown');
   assert.equal(savedNotes.notes.fontSize, 24);
   assert.equal(savedNotes.notes.lineWidth, 480);
+  assert.equal(savedNotes.notes.lineWidthMode, 'custom');
   assert.equal(savedNotes.notes.autosaveMs, 300);
   assert.equal(savedNotes.notes.sort, 'title-asc');
   assert.equal(savedNotes.notes.template.length, 20000);
@@ -84,6 +87,24 @@ try {
   assert.equal(clearedNotes.notes.defaultMode, 'markdown');
   assert.equal(clearedNotes.notes.fontSize, 16);
   assert.equal(settings.getNotes().aiModel, null);
+
+  // Legacy line widths migrate to auto without flattening custom values:
+  // 720 was the 1.4.0 code default, 780 was the value shown by its settings
+  // UI. An explicit mode is respected, so a deliberately chosen 780 survives.
+  const loadNotesFrom = async (tag, notes) => {
+    const home = path.join(temporary, 'legacy-' + tag);
+    await fs.mkdir(path.join(home, 'notebook'), { recursive: true });
+    await fs.writeFile(path.join(home, 'notebook', 'settings.json'), JSON.stringify({ notes }));
+    return (await new SettingsStore({ dshHome: home }).load()).notes;
+  };
+  assert.equal((await loadNotesFrom('720', { lineWidth: 720 })).lineWidthMode, 'auto');
+  assert.equal((await loadNotesFrom('780', { lineWidth: 780 })).lineWidthMode, 'auto');
+  const legacyCustom = await loadNotesFrom('900', { lineWidth: 900 });
+  assert.equal(legacyCustom.lineWidthMode, 'custom');
+  assert.equal(legacyCustom.lineWidth, 900);
+  const explicitCustom = await loadNotesFrom('explicit-780', { lineWidth: 780, lineWidthMode: 'custom' });
+  assert.equal(explicitCustom.lineWidthMode, 'custom');
+  assert.equal(explicitCustom.lineWidth, 780);
 
   // --- storage ------------------------------------------------------------
   const storage = new NotebookStorage({ root: customRoot });
@@ -141,8 +162,33 @@ try {
   const leftovers = (await fs.readdir(customRoot)).filter((name) => name.includes('.tmp-'));
   assert.deepEqual(leftovers, []);
 
+  // --- downloads -----------------------------------------------------------
+  assert.equal(downloadFileName('a/b:c?'), 'a b c.md');
+  assert.equal(downloadFileName('CON'), '_CON.md');
+  assert.equal(downloadFileName(''), 'note.md');
+  assert.equal(downloadFileName('Note', 1), 'Note (1).md');
+  assert.deepEqual(fileManagerCommand('/tmp/Note.md', 'darwin'), { command: 'open', args: ['-R', '/tmp/Note.md'] });
+  assert.deepEqual(fileManagerCommand('C:\\Users\\me\\Downloads\\Note.md', 'win32').command, 'explorer.exe');
+  assert.equal(fileManagerCommand('/tmp/Note.md', 'linux').args[0], '/tmp');
+  const downloads = path.join(temporary, 'Downloads');
+  await fs.mkdir(downloads, { recursive: true });
+  const firstDownload = await writeDownload({ title: 'Collision', content: 'first', directory: downloads });
+  const secondDownload = await writeDownload({ title: 'Collision', content: 'second', directory: downloads });
+  assert.equal(path.basename(firstDownload.path), 'Collision.md');
+  assert.equal(path.basename(secondDownload.path), 'Collision (1).md');
+  assert.equal(await fs.readFile(firstDownload.path, 'utf8'), 'first');
+  assert.equal(await fs.readFile(secondDownload.path, 'utf8'), 'second');
+  await assert.rejects(
+    writeDownload({ title: 'Missing', content: 'x', directory: path.join(temporary, 'no-such-downloads') }),
+    /does not exist/,
+  );
+
   // --- host dispatch ------------------------------------------------------
-  const host = new NotebookHost({ dshHome: path.join(temporary, 'host-home'), version: 'test' });
+  const host = new NotebookHost({
+    dshHome: path.join(temporary, 'host-home'),
+    version: 'test',
+    downloadsDir: downloads,
+  });
   const ping = await host.handle('ping', {});
   assert.equal(ping.ok, true);
   assert.equal(ping.value.pong, true);
@@ -165,6 +211,12 @@ try {
   assert.equal(hostWritten.ok, true);
   const hostRead = await host.handle('note.read', { path: hostNotePath });
   assert.equal(hostRead.value.content, 'body');
+  const hostDownload = await host.handle('note.download', { path: hostNotePath });
+  assert.equal(hostDownload.ok, true);
+  assert.equal(hostDownload.value.path, path.join(downloads, 'RPC note.md'));
+  assert.equal(await fs.readFile(hostDownload.value.path, 'utf8'), 'body');
+  const hostDownloadAgain = await host.handle('note.download', { path: hostNotePath });
+  assert.equal(hostDownloadAgain.value.path, path.join(downloads, 'RPC note (1).md'));
   const hostConflict = await host.handle('note.write', { path: hostNotePath, content: 'stale', baseVersion: 'bad' });
   assert.equal(hostConflict.ok, false);
   assert.equal(hostConflict.error.code, 'notebook/conflict');

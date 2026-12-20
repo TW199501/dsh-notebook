@@ -44,12 +44,18 @@ function defaultSync() {
 
 export const NOTES_SORTS = ['updated-desc', 'updated-asc', 'title-asc', 'title-desc'];
 
+// 1.4.0 wrote a plain number. 720 was the shipped default and 780 is the
+// value shown by the old settings UI; an explicit lineWidthMode (added in
+// 1.5.0) distinguishes a deliberate custom width from those legacy defaults.
+const LEGACY_LINE_WIDTH_DEFAULTS = [720, 780];
+
 /** Default editor/note preferences (the "official" defaults). */
 export function defaultNotes() {
   return {
     defaultMode: 'wysiwyg',
     fontSize: 15,
-    lineWidth: 720,
+    lineWidth: 780,
+    lineWidthMode: 'auto',
     autosaveMs: 800,
     sort: 'updated-desc',
     template: '',
@@ -80,10 +86,18 @@ function clampNumber(value, fallback, min, max) {
 function mergeNotes(value) {
   const defaults = defaultNotes();
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return defaults;
+  const lineWidth = clampNumber(value.lineWidth, defaults.lineWidth, 480, 1200);
+  const lineWidthMode =
+    value.lineWidthMode === 'auto' || value.lineWidthMode === 'custom'
+      ? value.lineWidthMode
+      : LEGACY_LINE_WIDTH_DEFAULTS.includes(lineWidth)
+        ? 'auto'
+        : 'custom';
   return {
     defaultMode: value.defaultMode === 'markdown' ? 'markdown' : 'wysiwyg',
     fontSize: clampNumber(value.fontSize, defaults.fontSize, 12, 24),
-    lineWidth: clampNumber(value.lineWidth, defaults.lineWidth, 480, 1200),
+    lineWidth,
+    lineWidthMode,
     autosaveMs: clampNumber(value.autosaveMs, defaults.autosaveMs, 300, 5000),
     sort: NOTES_SORTS.includes(value.sort) ? value.sort : defaults.sort,
     template: typeof value.template === 'string' ? value.template.slice(0, 20000) : '',

@@ -42,7 +42,10 @@ jobs:
       - name: Rebuild and verify
         if: steps.bump.outputs.changed == 'true'
         run: |
-          pnpm install --no-frozen-lockfile
+          # pnpm 11 asks for explicit build-script approval even in CI.
+          # esbuild ships its native binary as an optional dependency and the
+          # bundle build does not need dependency lifecycle scripts.
+          pnpm install --no-frozen-lockfile --ignore-scripts
           node build.mjs
           node tools/verify-bundle.mjs
           node tools/check-client.mjs

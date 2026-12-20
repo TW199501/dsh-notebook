@@ -15,6 +15,15 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { createEditorExtensions } from './editor-extensions.js';
 import { SETTINGS_GUIDES_ZH_TW, findGuideSection } from './settings-guides.js';
 import { CellSelection } from '@tiptap/pm/tables';
+import { TextSelection } from '@tiptap/pm/state';
+import {
+  clipboardShortcut,
+  clipboardMenuDisabled,
+  isApplePlatform,
+  copyEditorSelection,
+  cutEditorSelection,
+  pasteFromClipboard,
+} from './clipboard.js';
 
 const h = React.createElement;
 
@@ -357,6 +366,15 @@ function createPlugin() {
       tableMergeCells: 'Merge cells',
       tableSplitCell: 'Split cell',
       tableToggleHeaderRow: 'Toggle header row',
+      clipboardCut: 'Cut',
+      clipboardCopy: 'Copy',
+      clipboardPaste: 'Paste',
+      clipboardPastePlain: 'Paste as plain text',
+      clipboardCopied: 'Copied to clipboard',
+      clipboardCutDone: 'Cut to clipboard',
+      clipboardWriteFailed: 'Could not write to the clipboard. Press {shortcut} instead.',
+      clipboardEmpty: 'The clipboard is empty. Press {shortcut} to paste.',
+      clipboardReadBlocked: 'The clipboard cannot be read here. Press {shortcut} to paste.',
       protectedFolderHint: 'Tutor folder: AI cannot modify',
       aiOptimizeNote: 'AI optimize note',
       aiOrganizeFolders: 'AI organize folders',
@@ -696,6 +714,15 @@ function createPlugin() {
       tableMergeCells: '合并单元格',
       tableSplitCell: '拆分单元格',
       tableToggleHeaderRow: '切换标题行',
+      clipboardCut: '剪切',
+      clipboardCopy: '复制',
+      clipboardPaste: '粘贴',
+      clipboardPastePlain: '粘贴为纯文本',
+      clipboardCopied: '已复制到剪贴板',
+      clipboardCutDone: '已剪切到剪贴板',
+      clipboardWriteFailed: '无法写入剪贴板，请改用 {shortcut}。',
+      clipboardEmpty: '剪贴板是空的，请改用 {shortcut} 粘贴。',
+      clipboardReadBlocked: '无法读取剪贴板，请改用 {shortcut} 粘贴。',
       protectedFolderHint: '小老师文件夹：AI 不可修改',
       aiOptimizeNote: 'AI 优化笔记',
       aiOrganizeFolders: 'AI 整理文件夹',
@@ -1035,6 +1062,15 @@ function createPlugin() {
       tableMergeCells: '合併儲存格',
       tableSplitCell: '分割儲存格',
       tableToggleHeaderRow: '切換標題列',
+      clipboardCut: '剪下',
+      clipboardCopy: '複製',
+      clipboardPaste: '貼上',
+      clipboardPastePlain: '純文字貼上',
+      clipboardCopied: '已複製到剪貼簿',
+      clipboardCutDone: '已剪下到剪貼簿',
+      clipboardWriteFailed: '無法寫入剪貼簿，請改用 {shortcut}。',
+      clipboardEmpty: '剪貼簿是空的，請改用 {shortcut} 貼上。',
+      clipboardReadBlocked: '無法讀取剪貼簿，請改用 {shortcut} 貼上。',
       protectedFolderHint: '小老師資料夾：AI 不可修改',
       aiOptimizeNote: 'AI 優化筆記',
       aiOrganizeFolders: 'AI 整理資料夾',
@@ -2272,6 +2308,18 @@ function createPlugin() {
         'M8.6 8.4h9.9a1 1 0 0 1 1 1v9.9a1 1 0 0 1-1 1H8.6a1 1 0 0 1-1-1V9.4a1 1 0 0 1 1-1z',
         'M5.6 15.4h-.9a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1h9.9a1 1 0 0 1 1 1v.9',
       ],
+      cut: [
+        'M6.3 8.9a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6z',
+        'M6.3 20.7a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6z',
+        'M8.7 6.8l10.5 12.5',
+        'M8.7 17.2L19.2 4.7',
+      ],
+      paste: [
+        'M8.8 5.4h-2a1 1 0 0 0-1 1v12.4a1 1 0 0 0 1 1h10.4a1 1 0 0 0 1-1V6.4a1 1 0 0 0-1-1h-2',
+        'M9 4.2h6v3H9z',
+        'M9.5 11.5h5',
+        'M9.5 15.2h5',
+      ],
       edit: ['M4.6 19.4h14.8'],
       split: ['M4.2 5.6h15.6v12.8H4.2z', 'M12 5.6v12.8'],
       eye: [
@@ -3330,7 +3378,7 @@ function createPlugin() {
       );
     }
 
-    function EditorMenuItem({ icon, glyph, label, active, disabled, onClick }) {
+    function EditorMenuItem({ icon, glyph, label, active, disabled, shortcut, onClick }) {
       return h(
         'button',
         {
@@ -3347,6 +3395,7 @@ function createPlugin() {
             ? h(Icon, { name: icon, size: 15 })
             : null,
         h('span', { className: 'dsh-nb-menuLabelText' }, label),
+        active !== true && shortcut !== undefined ? h('span', { className: 'dsh-nb-menuShortcut', 'aria-hidden': 'true' }, shortcut) : null,
         active === true ? h(Icon, { name: 'check', size: 14, className: 'dsh-nb-menuCheck' }) : null,
       );
     }
@@ -3596,6 +3645,7 @@ function createPlugin() {
       const suppressNativeMenuRef = React.useRef(false);
       const suppressTimerRef = React.useRef(null);
       const suppressCellSelectionRef = React.useRef(null);
+      const suppressTextSelectionRef = React.useRef(null);
       const sourceRef = React.useRef(null);
       const editorRef = React.useRef(null);
       const lastMarkdownRef = React.useRef(note.content);
@@ -3693,6 +3743,12 @@ function createPlugin() {
             selection instanceof CellSelection
               ? { anchor: selection.$anchorCell.pos, head: selection.$headCell.pos }
               : null;
+          // Keep an ordinary text selection when the right-click lands inside
+          // it (the same way native context menus do); Cut/Copy must see it.
+          suppressTextSelectionRef.current =
+            !(selection instanceof CellSelection) && !selection.empty
+              ? { anchor: selection.anchor, head: selection.head }
+              : null;
           suppressNativeMenuRef.current = true;
           editor.setEditable(false);
           if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
@@ -3701,6 +3757,7 @@ function createPlugin() {
           suppressTimerRef.current = window.setTimeout(() => {
             suppressTimerRef.current = null;
             suppressCellSelectionRef.current = null;
+            suppressTextSelectionRef.current = null;
             if (suppressNativeMenuRef.current) {
               suppressNativeMenuRef.current = false;
               if (!editor.isDestroyed) editor.setEditable(true);
@@ -3715,6 +3772,7 @@ function createPlugin() {
             suppressTimerRef.current = null;
           }
           suppressCellSelectionRef.current = null;
+          suppressTextSelectionRef.current = null;
           if (suppressNativeMenuRef.current) {
             suppressNativeMenuRef.current = false;
             if (!editor.isDestroyed) editor.setEditable(true);
@@ -3930,6 +3988,44 @@ function createPlugin() {
         action();
       };
 
+      const applePlatform = React.useMemo(() => isApplePlatform(), []);
+      const clipboardDisabled = editor === null ? { cut: true, copy: true, paste: false, pastePlain: false } : clipboardMenuDisabled(editor.state);
+
+      const reportClipboardResult = (kind, result) => {
+        if (result && result.ok === true) {
+          if (kind === 'copy') onNotice(t('clipboardCopied'));
+          else if (kind === 'cut') onNotice(t('clipboardCutDone'));
+          return;
+        }
+        if (kind === 'copy' || kind === 'cut') {
+          onNotice(t('clipboardWriteFailed', { shortcut: clipboardShortcut(kind, applePlatform) }));
+          return;
+        }
+        if (result && result.reason === 'empty') {
+          onNotice(t('clipboardEmpty', { shortcut: clipboardShortcut('paste', applePlatform) }));
+        } else {
+          onNotice(t('clipboardReadBlocked', { shortcut: clipboardShortcut('paste', applePlatform) }));
+        }
+      };
+
+      /**
+       * Cut/Copy/Paste from the context menu use the same helpers as any future
+       * entry point. Read happens synchronously in the click handler (so the
+       * user gesture is still active for navigator.clipboard.read()).
+       */
+      const runClipboardAction = (kind) => {
+        if (editor === null) return;
+        const request =
+          kind === 'copy'
+            ? copyEditorSelection(editor)
+            : kind === 'cut'
+              ? cutEditorSelection(editor)
+              : pasteFromClipboard(editor, { plain: kind === 'pastePlain' });
+        void Promise.resolve(request)
+          .then((result) => reportClipboardResult(kind, result))
+          .catch((error) => reportClipboardResult(kind, { ok: false, error }));
+      };
+
       const toggleMoreMenu = (event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const width = 232;
@@ -3948,6 +4044,8 @@ function createPlugin() {
         const coords = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
         const savedCells = suppressCellSelectionRef.current;
         suppressCellSelectionRef.current = null;
+        const savedText = suppressTextSelectionRef.current;
+        suppressTextSelectionRef.current = null;
         const restore = () => {
           if (suppressTimerRef.current !== null) {
             window.clearTimeout(suppressTimerRef.current);
@@ -3972,13 +4070,28 @@ function createPlugin() {
               /* fall through to the caret at the click position */
             }
           }
+          if (savedText !== null && coords !== null && coords.pos >= Math.min(savedText.anchor, savedText.head) && coords.pos <= Math.max(savedText.anchor, savedText.head)) {
+            // The right-click was inside the text selection: keep it instead of
+            // collapsing, so the context menu's Cut/Copy act on what was selected.
+            try {
+              const doc = editor.state.doc;
+              const anchor = Math.max(0, Math.min(savedText.anchor, doc.content.size));
+              const head = Math.max(0, Math.min(savedText.head, doc.content.size));
+              editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, anchor, head)));
+              editor.view.focus();
+              setVersion((value) => value + 1);
+              return;
+            } catch (error) {
+              /* fall through to the caret at the click position */
+            }
+          }
           if (coords) editor.chain().focus().setTextSelection(coords.pos).run();
         };
         window.setTimeout(restore, 0);
         setMoreMenu(null);
         setTableMenu({
           left: Math.max(8, Math.min(event.clientX, window.innerWidth - 240)),
-          top: Math.max(8, Math.min(event.clientY, window.innerHeight - 400)),
+          top: Math.max(8, Math.min(event.clientY, window.innerHeight - 540)),
         });
       };
 
@@ -4029,6 +4142,11 @@ function createPlugin() {
       ];
 
       const tableMenuItems = [
+        h(EditorMenuItem, { key: 'clip-cut', icon: 'cut', label: t('clipboardCut'), shortcut: clipboardShortcut('cut', applePlatform), disabled: clipboardDisabled.cut, onClick: () => runMenuAction(() => runClipboardAction('cut')) }),
+        h(EditorMenuItem, { key: 'clip-copy', icon: 'copy', label: t('clipboardCopy'), shortcut: clipboardShortcut('copy', applePlatform), disabled: clipboardDisabled.copy, onClick: () => runMenuAction(() => runClipboardAction('copy')) }),
+        h(EditorMenuItem, { key: 'clip-paste', icon: 'paste', label: t('clipboardPaste'), shortcut: clipboardShortcut('paste', applePlatform), onClick: () => runMenuAction(() => runClipboardAction('paste')) }),
+        h(EditorMenuItem, { key: 'clip-paste-plain', glyph: 'T', label: t('clipboardPastePlain'), shortcut: clipboardShortcut('pastePlain', applePlatform), onClick: () => runMenuAction(() => runClipboardAction('pastePlain')) }),
+        h('span', { key: 'table-sep-0', className: 'dsh-nb-menuSep', role: 'separator' }),
         h(EditorMenuItem, { key: 'row-before', icon: 'table', label: t('tableAddRowBefore'), onClick: () => runMenuAction(() => chain((c) => c.addRowBefore())) }),
         h(EditorMenuItem, { key: 'row-after', icon: 'table', label: t('tableAddRowAfter'), onClick: () => runMenuAction(() => chain((c) => c.addRowAfter())) }),
         h('span', { key: 'table-sep-1', className: 'dsh-nb-menuSep', role: 'separator' }),
@@ -7124,6 +7242,7 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-menuGlyph{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}
 .dsh-nb-menuItem.isOn .dsh-nb-menuGlyph{color:var(--dsw-alias-brand-primary);}
 .dsh-nb-menuLabelText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dsh-nb-menuShortcut{flex:none;margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1;letter-spacing:.02em;white-space:nowrap;}
 .dsh-nb-menuCheck{flex:none;margin-left:auto;}
 .dsh-nb-menuSep{height:1px;margin:4px 6px;background:var(--dsw-alias-border-l1);}
 .dsh-nb-menuColorBlock{padding:4px 4px 2px;}

@@ -6,6 +6,7 @@
 
 ### 新功能與改善
 
+- 同步 `@tiptap/*` 3.35.2 → 3.35.3（PR #19），以 3.35.3 重新建置 `lib/client.js`。
 - **儲存設定 → 設定說明**：把本地、Google 雲盤、GitHub、WebDAV、S3 改成可折疊的完整教學。每種方式都有「適合誰／事前準備／逐步設定／欄位填寫範例表／常見錯誤」，並提供：
   - 本地：macOS `~/Documents/Notes`、Windows `D:\Notes`、`~` 的意義、`dsh-notebook` 子資料夾與 dsh-learning-tutor 共用根目錄的說明。
   - GitHub：Private repo、Fine-grained token 的建立路徑（Contents: Read and write；選用 Actions: Read and write）、分支／路徑前綴與公開倉庫的風險。

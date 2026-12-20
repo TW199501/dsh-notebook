@@ -10,7 +10,10 @@
 | `node tools/check-sync.mjs` | 用記憶體 provider 測試同步核心：push／pull、衝突副本、刪除、state 權限 |
 | `node tools/check-providers.mjs` | 用本機 mock server 測試 GitHub／Google Drive／WebDAV／S3 的協定呼叫 |
 | `node tools/check-search.mjs` | 測試 SQLite FTS 建立／增量／損壞退回、CJK 與 ripgrep |
+| `node tools/check-guides.mjs` | 檢查 zh-TW 設定說明的五種儲存方式、實際欄位名稱、範例與 `?` 錨點 |
 | `node tools/check-client.mjs` | 在 VM 樁環境實際載入 `lib/client.js` 並呼叫 `apply(ctx)`，用假的 `/notebook` RPC 驗證遠端 store、首次種子、UI 設定持久化與兩個 slot |
+| `node tools/check-update.mjs` | 用 fake `gh`／GitHub API／token 測試 TipTap 更新工作流的三條觸發路徑、狀態輪詢與 host RPC 防護（不會實際觸發） |
+| `node tools/check-ui.mjs` | 用 happy-dom＋真的 React 渲染 `lib/client.js` 的設定視窗：欄位 `?` 跳教學、行寬 auto／自訂切換、TipTap 更新確認與狀態輪詢 |
 | `node tools/check-pack.mjs` | 用 `npm pack --dry-run` 檢查打包內容正好是執行期檔案，工具與 lockfile 不會混入 |
 | `node tools/release.mjs --dry-run` / `--check` | 版本與 tag 對應；`--check` 供 CI 在 tag push 時使用 |
 | `node tools/update-editor.mjs [--check\|--write]` | 比對並釘住最新的 `@tiptap/*` 版本；`--write` 只改 `package.json`，重建與檢查由人或 `update-editor` workflow 執行 |
@@ -25,7 +28,10 @@ node tools/check-host.mjs
 node tools/check-sync.mjs
 node tools/check-providers.mjs
 node tools/check-search.mjs
+node tools/check-guides.mjs
 node tools/check-client.mjs
+node tools/check-update.mjs
+node tools/check-ui.mjs
 node tools/check-pack.mjs
 ```
 

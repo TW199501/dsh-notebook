@@ -1,0 +1,71 @@
+# Changelog
+
+本專案依語意化版本；版本 tag 為 `v<package.json version>`。更早版本的完整說明在 [GitHub Releases](https://github.com/TW199501/dsh-notebook/releases)。
+
+## [1.5.0] — 2026-12-20
+
+### 新功能與改善
+
+- 同步 `@tiptap/*` 3.35.2 → 3.35.3（PR #19），以 3.35.3 重新建置 `lib/client.js`。
+- **儲存設定 → 設定說明**：把本地、Google 雲盤、GitHub、WebDAV、S3 改成可折疊的完整教學。每種方式都有「適合誰／事前準備／逐步設定／欄位填寫範例表／常見錯誤」，並提供：
+  - 本地：macOS `~/Documents/Notes`、Windows `D:\Notes`、`~` 的意義、`dsh-notebook` 子資料夾與 dsh-learning-tutor 共用根目錄的說明。
+  - GitHub：Private repo、Fine-grained token 的建立路徑（Contents: Read and write；選用 Actions: Read and write）、分支／路徑前綴與公開倉庫的風險。
+  - Google 雲盤：Google Cloud Console 建專案、Drive API、OAuth 同意畫面、OAuth 用戶端、`https://developers.google.com/oauthplayground` 的 redirect URI 與取得 refresh token；說明 Testing 七天失效與 Publish app。
+  - WebDAV：Nextcloud、Synology NAS、堅果雲的 URL 與應用程式密碼範例。
+  - S3：AWS S3、Cloudflare R2、MinIO 的 Endpoint／Region 範例，以及只給該 bucket 與 prefix 的最小 IAM 權限。
+  - 每個表單欄位旁的 `?` 直接跳到教學中對應欄位的說明列；每個欄位一列「欄位 → 範例值 → 說明」。
+- **編輯區行寬**：改為下拉選擇「自動（auto）」或「自訂 px」，新使用者預設為 auto。auto 跟隨編輯區寬度，大螢幕以 1040px 為閱讀上限（不再固定 780px）；自訂保留 480–1200px。舊版儲存的 720（1.4.0 程式預設）與 780（舊介面顯示值）會自動遷移成 auto；其他自訂數字保留。以 `notes.lineWidthMode` 區分已明確選過的模式。
+- **關於 → TipTap 更新**：新增「立即更新並發版」按鈕。按下前顯示確認視窗（目前版本 → 目標版本、會更新／重建／檢查／開 PR 到 dev，不會直接發版）。觸發時依序嘗試本機已登入的 `gh workflow run`、已儲存的 GitHub token（Actions: Read and write）、最後開啟 GitHub Actions 頁面手動 Run workflow；觸發後會顯示等待／執行中／成功／失敗狀態與該次 run 的連結。無新版本時按鈕停用並顯示「已是最新版本」。手動按鈕與每週排程共用 `.github/workflows/update-editor.yml`。
+- **下載 .md**：不再用瀏覽器的 anchor download，改由 Host 寫到作業系統 Downloads 資料夾（`os.homedir()`；macOS/Linux `~/Downloads`、Windows 使用者的 Downloads）。檔名用筆記標題＋`.md`，過濾不能當檔名的字元、避免 Windows 保留名稱；同名時依序加 ` (1)`、` (2)`，不覆蓋。完成提示顯示完整路徑並提供「在 Finder／檔案總管中顯示」按鈕；Downloads 不存在、不是資料夾或不可寫時顯示明確錯誤。
+
+### 相容性與移轉
+
+- `notes.lineWidth` 由數字擴充為搭配 `notes.lineWidthMode: 'auto' | 'custom'`；舊資料沒有 `lineWidthMode` 時視為舊版：720／780 改為 auto，其餘數字改為 custom。明確寫入 `lineWidthMode: 'custom'` 的 780 不會再被移轉。
+- 無新增執行期相依；仍以 `lib/client.js` 預先打包。DSH Host 程式有變更，更新後需重啟 DSH（或重新載入外掛）才會載入。
+
+### 修正
+
+- 修正 `update-editor.yml` 在 pnpm 11 的 `ERR_PNPM_IGNORED_BUILDS`（CI 未核准 esbuild 的安裝腳本）：改以 `pnpm install --no-frozen-lockfile --ignore-scripts` 安裝；esbuild 的原生執行檔來自 optional dependency，`node build.mjs` 不受影響。另外 repo 的 GitHub Actions 設定已開啟 **Allow GitHub Actions to create and approve pull requests**，否則 workflow 的 `GITHUB_TOKEN` 無法建立 PR。這兩項都是實機按「立即更新並發版」時發現的既有 workflow 設定問題。
+
+### 測試與文件
+
+- 新增 `tools/check-guides.mjs`：五份教學的欄位名稱、範例、欄位錨點與 `?` 對應；納入 CI。
+- 新增 `tools/check-update.mjs`：gh、已儲存 token、手動頁面三條路徑、狀態輪詢與 host RPC 防護（全部用 fake，不會實際觸發 workflow）；納入 CI。
+- 新增 `tools/check-ui.mjs`：用 happy-dom＋真的 React 載入 bundle，開啟設定視窗、從欄位 `?` 跳到教學列、切換行寬 auto／自訂，並用假 RPC 驗證更新確認、queued 狀態、run 連結、success 輪詢與下載提示／顯示檔案位置按鈕。
+- `tools/check-host.mjs`：預設行寬改為 auto、720／780 舊值移轉、自訂值保留、Downloads 寫入／同名遞增／缺資料夾錯誤。
+- README、locale 版本與 CHANGELOG 更新；版本 `1.4.0` → `1.5.0`。README 的執行環境說明更新為 DeepSeek Harness `0.3.0-rc.4`／React `19.3.1`。
+
+## [1.4.0] — 2026-12-15
+
+- 完整 TipTap 工具列與「更多」選單、表格右鍵與合併／分割（合併格以 HTML 儲存）。
+- 筆記預設設定（含範本）、TipTap 更新檢查。
+- AI 優化筆記與 AI 整理資料夾（先預覽再套用）與小老師資料夾 AI 唯讀保護。
+
+## [1.3.2] — 2026-12-14
+
+- 貼上原始碼時自動包成單一 fenced code block；Markdown 原始碼模式保留格式化工具列。
+
+## [1.3.1] — 2026-12-12
+
+- 啟用時預先解析已儲存的 Notebook 根目錄，修正 dsh-learning-tutor 在首次開啟筆記本頁前存錯資料夾。
+
+## [1.3.0] — 2026-12-12
+
+- 檔案化 Markdown 儲存、儲存設定、GitHub／Google Drive／WebDAV／S3 同步。
+- ripgrep 與可重建的 SQLite FTS5 全文搜尋；Host `notebook` 服務供 dsh-learning-tutor 讀取根目錄。
+
+## [1.2.2] — 2026-12-11
+
+- 修正純文字 Markdown 貼上解析；保留富文本格式。
+
+## [1.2.1] — 2026-12-11
+
+- 工具列與圖示按鈕的主題化 tooltip；CI 升級 Node 24 與 Actions v7。
+
+## [1.2.0] — 2026-12-11
+
+- 編輯器改為 TipTap 3 所見即所得（仍以 Markdown 儲存）；新增 Markdown 原始碼模式、自製工具列與 TipTap 更新流程。
+
+## [1.1.0] — 2026-12-11
+
+- 筆記本目錄可收合成窄條、可拖曳調整寬度；窄視窗改為上下堆疊。

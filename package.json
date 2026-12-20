@@ -1,6 +1,6 @@
 {
   "name": "dsh-notebook",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Notebook entry for DeepSeek Harness: file-backed Markdown notes, TipTap WYSIWYG, cloud sync providers, and ripgrep/SQLite search.",
@@ -18,12 +18,13 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node build.mjs",
     "verify": "node tools/verify-bundle.mjs",
-    "check": "node tools/verify-bundle.mjs && node tools/check-host.mjs && node tools/check-sync.mjs && node tools/check-ai.mjs && node tools/check-providers.mjs && node tools/check-search.mjs && node tools/check-client.mjs && node tools/check-editor.mjs && node tools/check-paste.mjs && node tools/check-pack.mjs",
+    "check": "node tools/verify-bundle.mjs && node tools/check-host.mjs && node tools/check-sync.mjs && node tools/check-ai.mjs && node tools/check-providers.mjs && node tools/check-search.mjs && node tools/check-guides.mjs && node tools/check-client.mjs && node tools/check-update.mjs && node tools/check-ui.mjs && node tools/check-editor.mjs && node tools/check-paste.mjs && node tools/check-pack.mjs",
     "release": "node tools/release.mjs",
     "update:editor": "node tools/update-editor.mjs",
     "update:editor:check": "node tools/update-editor.mjs --check",
@@ -32,7 +33,10 @@
     "check:providers": "node tools/check-providers.mjs",
     "check:search": "node tools/check-search.mjs",
     "check:editor": "node tools/check-editor.mjs",
-    "check:ai": "node tools/check-ai.mjs"
+    "check:ai": "node tools/check-ai.mjs",
+    "check:update": "node tools/check-update.mjs",
+    "check:guides": "node tools/check-guides.mjs",
+    "check:ui": "node tools/check-ui.mjs"
   },
   "devDependencies": {
     "@tiptap/core": "3.35.3",

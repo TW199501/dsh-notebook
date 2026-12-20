@@ -13,6 +13,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { createEditorExtensions } from './editor-extensions.js';
+import { SETTINGS_GUIDES_ZH_TW, findGuideSection } from './settings-guides.js';
 import { CellSelection } from '@tiptap/pm/tables';
 
 const h = React.createElement;
@@ -25,13 +26,16 @@ function createPlugin() {
     const DEFAULT_NOTES_SETTINGS = {
       defaultMode: 'wysiwyg',
       fontSize: 15,
-      lineWidth: 720,
+      lineWidth: 780,
+      lineWidthMode: 'auto',
       autosaveMs: 800,
       sort: 'updated-desc',
       template: '',
       aiModel: null,
     };
     const NOTE_SORTS = ['updated-desc', 'updated-asc', 'title-asc', 'title-desc'];
+    const AUTO_LINE_WIDTH_MAX = 1040;
+    const LEGACY_LINE_WIDTH_DEFAULTS = [720, 780];
     /** Folders owned by dsh-learning-tutor; AI helpers must not modify them. */
     const PROTECTED_FOLDERS = ['學習問答'];
 
@@ -62,10 +66,18 @@ function createPlugin() {
         const number = Number(input);
         return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
       };
+      const lineWidth = clamp(value.lineWidth, defaults.lineWidth, 480, 1200);
+      const lineWidthMode =
+        value.lineWidthMode === 'auto' || value.lineWidthMode === 'custom'
+          ? value.lineWidthMode
+          : LEGACY_LINE_WIDTH_DEFAULTS.includes(lineWidth)
+            ? 'auto'
+            : 'custom';
       return {
         defaultMode: value.defaultMode === 'markdown' ? 'markdown' : 'wysiwyg',
         fontSize: clamp(value.fontSize, defaults.fontSize, 12, 24),
-        lineWidth: clamp(value.lineWidth, defaults.lineWidth, 480, 1200),
+        lineWidth,
+        lineWidthMode,
         autosaveMs: clamp(value.autosaveMs, defaults.autosaveMs, 300, 5000),
         sort: NOTE_SORTS.includes(value.sort) ? value.sort : defaults.sort,
         template: typeof value.template === 'string' ? value.template.slice(0, 20000) : '',
@@ -139,6 +151,9 @@ function createPlugin() {
       settingsModeMarkdown: 'Markdown source',
       settingsFontSize: 'Editor font size (px)',
       settingsLineWidth: 'Editor line width (px)',
+      settingsLineWidthAuto: 'Auto (auto)',
+      settingsLineWidthCustom: 'Custom px',
+      settingsLineWidthHint: 'Auto follows the editor pane and caps long lines at a comfortable 1040px. Custom lets you set 480–1200px.',
       settingsAutosaveMs: 'Autosave delay (ms)',
       settingsSort: 'Note order',
       settingsSortUpdatedDesc: 'Updated (newest first)',
@@ -169,10 +184,26 @@ function createPlugin() {
       settingsAboutNotChecked: 'Not checked',
       settingsAboutUpToDate: 'Up to date',
       settingsAboutUpdateAvailable: 'Update available: {version}',
-      settingsAboutUpdateHint: 'TipTap is bundled into the plugin bundle; updating it requires a new plugin build. A weekly workflow opens a pull request when a newer TipTap is released.',
+      settingsAboutUpdateHint: 'TipTap is bundled into the plugin. The button below triggers the GitHub Actions update workflow: it updates TipTap, rebuilds, runs checks, and opens a PR to dev. It does not release directly.',
       settingsCheckUpdate: 'Check TipTap update',
       settingsCheckingUpdate: 'Checking...',
       settingsUpdateCheckFailed: 'Check failed: {error}',
+      settingsStartUpdate: 'Update and release now',
+      settingsStartingUpdate: 'Starting workflow…',
+      settingsUpdateConfirmTitle: 'Trigger the TipTap update workflow?',
+      settingsUpdateConfirmVersions: 'Current version {current} → target version {target}',
+      settingsUpdateConfirmBody: 'This runs the GitHub Actions update-editor workflow on dev: it updates TipTap, rebuilds the client bundle, runs the checks, pushes the chore/update-tiptap-{target} branch, and opens a PR to dev. It does not release directly; the update takes effect only after the PR is merged and released.',
+      settingsUpdateConfirmAction: 'Trigger workflow',
+      settingsUpdateQueued: 'Triggered — waiting for a GitHub Actions runner…',
+      settingsUpdateDispatched: 'Triggered — open the GitHub Actions page to follow progress.',
+      settingsUpdateInProgress: 'Running — GitHub Actions is updating, rebuilding and opening the PR…',
+      settingsUpdateSucceeded: 'Succeeded — the update workflow finished. Review and merge the PR it opened.',
+      settingsUpdateFailed: 'The update workflow failed or was cancelled. Open the run for details; you can try again afterwards.',
+      settingsUpdateManual: 'Could not start it automatically ({reason}). The GitHub Actions page was opened; press “Run workflow” there.',
+      settingsUpdateOpenRun: 'Open this workflow run',
+      settingsUpdateOpenActions: 'Open the GitHub Actions page',
+      settingsUpdateStatusError: 'Could not refresh the workflow status: {error}',
+      settingsUpdateStartError: 'Could not start the update workflow: {error}',
       settingsPathLabel: 'Notebook folder',
       settingsBrowse: 'Browse…',
       settingsSubfolder: 'Create a dsh-notebook subfolder',
@@ -229,7 +260,18 @@ function createPlugin() {
       settingsAccessKey: 'Access key ID',
       settingsSecretKey: 'Secret access key',
       settingsProviderDisabled: 'Not configured',
-      settingsHelpIntro: 'Use the ? buttons next to each field for a quick answer, or read the full setup steps below.',
+      settingsHelpIntro: 'The ? next to each field jumps to the matching section below. Expand a storage method to read its full steps.',
+      settingsGuideFit: 'Who this is for',
+      settingsGuidePrepare: 'Before you start',
+      settingsGuideSteps: 'Step-by-step setup',
+      settingsGuideFields: 'Field examples',
+      settingsGuideField: 'Field',
+      settingsGuideExample: 'Example',
+      settingsGuideNote: 'Notes',
+      settingsGuideErrors: 'Common problems',
+      settingsGuideCause: 'Cause',
+      settingsGuideFix: 'Fix',
+      settingsGuideFieldHelp: 'Read the guide for {field}',
       settingsHelpLocal: 'Local folder\n- Pick any absolute folder (or type ~/...).\n- The folder is created on save when it does not exist.\n- dsh-learning-tutor can point at the same folder.',
       settingsHelpGoogle: 'Google Drive\n- Create an OAuth client in Google Cloud Console.\n- Enable the Drive API and use the drive.file scope.\n- OAuth refresh tokens in testing mode may expire after 7 days.',
       settingsHelpGithub: 'GitHub\n- Create a personal access token with the repo scope.\n- Private repositories only unless you explicitly allow public ones.\n- The token is written to secrets, never to settings.json.',
@@ -360,6 +402,10 @@ function createPlugin() {
       copied: 'Markdown copied',
       copyFailed: 'Copy failed',
       download: 'Download .md',
+      downloadSaved: 'Saved to {path}',
+      downloadFailed: 'Download failed: {error}',
+      revealDownload: 'Show in Finder / File Explorer',
+      downloadRevealFailed: 'Could not open the file manager: {error}',
       deleteNote: 'Delete note',
       deleteFolder: 'Delete folder',
       deleteNoteTitle: 'Delete this note?',
@@ -444,6 +490,9 @@ function createPlugin() {
       settingsModeMarkdown: 'Markdown 源码',
       settingsFontSize: '编辑区字号（px）',
       settingsLineWidth: '编辑区行宽（px）',
+      settingsLineWidthAuto: '自动（auto）',
+      settingsLineWidthCustom: '自定义 px',
+      settingsLineWidthHint: '自动会跟随编辑区宽度，大屏幕最多 1040px；自定义可设定 480–1200px。',
       settingsAutosaveMs: '自动保存间隔（毫秒）',
       settingsSort: '笔记排序',
       settingsSortUpdatedDesc: '更新时间（新→旧）',
@@ -472,12 +521,28 @@ function createPlugin() {
       settingsAboutTiptap: 'TipTap 版本',
       settingsAboutUpdate: 'TipTap 更新',
       settingsAboutNotChecked: '尚未检查',
-      settingsAboutUpToDate: '已是最新',
+      settingsAboutUpToDate: '已是最新版本',
       settingsAboutUpdateAvailable: '有可用更新：{version}',
-      settingsAboutUpdateHint: 'TipTap 已打包进插件包，更新需要重新构建并发布插件。每周工作流会在有新版本时自动开 PR。',
+      settingsAboutUpdateHint: 'TipTap 已打包进插件；下方按钮会触发 GitHub Actions 更新工作流：更新 TipTap、重新构建、运行检查，并开 PR 到 dev。不会直接发版。',
       settingsCheckUpdate: '检查 TipTap 更新',
       settingsCheckingUpdate: '检查中…',
       settingsUpdateCheckFailed: '检查失败：{error}',
+      settingsStartUpdate: '立即更新并发布',
+      settingsStartingUpdate: '正在触发工作流…',
+      settingsUpdateConfirmTitle: '要触发 TipTap 更新工作流吗？',
+      settingsUpdateConfirmVersions: '当前版本 {current} → 目标版本 {target}',
+      settingsUpdateConfirmBody: '这会在 dev 上运行 GitHub Actions 的 update-editor 工作流：更新 TipTap、重新构建前端 bundle、运行检查、推送 chore/update-tiptap-{target} 分支并开 PR 到 dev。不会直接发版；PR 合并并完成发布后才会生效。',
+      settingsUpdateConfirmAction: '触发工作流',
+      settingsUpdateQueued: '已触发——等待 GitHub Actions runner…',
+      settingsUpdateDispatched: '已触发——请打开 GitHub Actions 页面查看进度。',
+      settingsUpdateInProgress: '执行中——GitHub Actions 正在更新、重新构建并开 PR…',
+      settingsUpdateSucceeded: '成功——更新工作流已完成，请检视并合并它开的 PR。',
+      settingsUpdateFailed: '更新工作流失败或被取消。请打开 run 链接查看原因，之后可再试一次。',
+      settingsUpdateManual: '无法自动触发（{reason}）。已为你打开 GitHub Actions 页面，请在上面按「Run workflow」。',
+      settingsUpdateOpenRun: '打开这次 workflow run',
+      settingsUpdateOpenActions: '打开 GitHub Actions 页面',
+      settingsUpdateStatusError: '无法刷新工作流状态：{error}',
+      settingsUpdateStartError: '无法触发更新工作流：{error}',
       settingsPathLabel: '笔记本文件夹',
       settingsBrowse: '浏览…',
       settingsSubfolder: '创建 dsh-notebook 子文件夹',
@@ -534,7 +599,18 @@ function createPlugin() {
       settingsAccessKey: 'Access key ID',
       settingsSecretKey: 'Secret access key',
       settingsProviderDisabled: '未设置',
-      settingsHelpIntro: '每个字段旁的 ? 可看简短说明；完整步骤在下方。',
+      settingsHelpIntro: '每个字段旁的 ? 会直接跳到下方对应的教学段落；点开各储存方式可看完整步骤。',
+      settingsGuideFit: '适合谁',
+      settingsGuidePrepare: '事前准备',
+      settingsGuideSteps: '逐步设置',
+      settingsGuideFields: '字段填写范例',
+      settingsGuideField: '字段',
+      settingsGuideExample: '范例值',
+      settingsGuideNote: '说明',
+      settingsGuideErrors: '常见错误',
+      settingsGuideCause: '原因',
+      settingsGuideFix: '解法',
+      settingsGuideFieldHelp: '查看「{field}」的完整教学',
       settingsHelpLocal: '本地文件夹\n- 选择任意绝对路径（或输入 ~/...）。\n- 文件夹不存在时会在保存后创建。\n- dsh-learning-tutor 可以指向同一个文件夹。',
       settingsHelpGoogle: 'Google 云盘\n- 在 Google Cloud Console 建立 OAuth 客户端。\n- 启用 Drive API，scope 使用 drive.file。\n- 测试模式的 refresh token 可能 7 天后失效。',
       settingsHelpGithub: 'GitHub\n- 建立具有 repo scope 的 personal access token。\n- 默认只允许私有仓库；公开仓库需要明确勾选。\n- token 写入 secrets，不会写进 settings.json。',
@@ -665,6 +741,10 @@ function createPlugin() {
       copied: '已复制 Markdown',
       copyFailed: '复制失败',
       download: '下载 .md',
+      downloadSaved: '已存到 {path}',
+      downloadFailed: '下载失败：{error}',
+      revealDownload: '在 Finder／文件资源管理器中显示',
+      downloadRevealFailed: '无法打开文件管理器：{error}',
       deleteNote: '删除笔记',
       deleteFolder: '删除文件夹',
       deleteNoteTitle: '删除这篇笔记？',
@@ -749,6 +829,9 @@ function createPlugin() {
       settingsModeMarkdown: 'Markdown 原始碼',
       settingsFontSize: '編輯區字級（px）',
       settingsLineWidth: '編輯區行寬（px）',
+      settingsLineWidthAuto: '自動（auto）',
+      settingsLineWidthCustom: '自訂 px',
+      settingsLineWidthHint: '自動會跟隨編輯區寬度，大螢幕最多 1040px；自訂可設定 480–1200px。',
       settingsAutosaveMs: '自動儲存間隔（毫秒）',
       settingsSort: '筆記排序',
       settingsSortUpdatedDesc: '更新時間（新→舊）',
@@ -777,12 +860,28 @@ function createPlugin() {
       settingsAboutTiptap: 'TipTap 版本',
       settingsAboutUpdate: 'TipTap 更新',
       settingsAboutNotChecked: '尚未檢查',
-      settingsAboutUpToDate: '已是最新',
+      settingsAboutUpToDate: '已是最新版本',
       settingsAboutUpdateAvailable: '有可用更新：{version}',
-      settingsAboutUpdateHint: 'TipTap 會打包進外掛包，更新需要重新建置並發佈外掛。每週工作流會在有新版本時自動開 PR。',
+      settingsAboutUpdateHint: 'TipTap 會打包進外掛。下方按鈕會觸發 GitHub Actions 更新工作流：更新 TipTap、重新建置、跑檢查，並開 PR 到 dev。不會直接發版。',
       settingsCheckUpdate: '檢查 TipTap 更新',
       settingsCheckingUpdate: '檢查中…',
       settingsUpdateCheckFailed: '檢查失敗：{error}',
+      settingsStartUpdate: '立即更新並發版',
+      settingsStartingUpdate: '正在觸發工作流…',
+      settingsUpdateConfirmTitle: '要觸發 TipTap 更新工作流嗎？',
+      settingsUpdateConfirmVersions: '目前版本 {current} → 目標版本 {target}',
+      settingsUpdateConfirmBody: '這會在 dev 上執行 GitHub Actions 的 update-editor 工作流：更新 TipTap、重新建置前端 bundle、跑檢查、推送 chore/update-tiptap-{target} 分支並開 PR 到 dev。不會直接發版；PR 合併並完成發版後才會生效。',
+      settingsUpdateConfirmAction: '觸發工作流',
+      settingsUpdateQueued: '已觸發——等待 GitHub Actions runner…',
+      settingsUpdateDispatched: '已觸發——請開啟 GitHub Actions 頁面查看進度。',
+      settingsUpdateInProgress: '執行中——GitHub Actions 正在更新、重新建置並開 PR…',
+      settingsUpdateSucceeded: '成功——更新工作流已完成，請檢視並合併它開的 PR。',
+      settingsUpdateFailed: '更新工作流失敗或已取消。請開啟 run 連結查看原因，之後可再試一次。',
+      settingsUpdateManual: '無法自動觸發（{reason}）。已為你開啟 GitHub Actions 頁面，請在上面按「Run workflow」。',
+      settingsUpdateOpenRun: '開啟這次 workflow run',
+      settingsUpdateOpenActions: '開啟 GitHub Actions 頁面',
+      settingsUpdateStatusError: '無法重新整理工作流狀態：{error}',
+      settingsUpdateStartError: '無法觸發更新工作流：{error}',
       settingsPathLabel: '筆記本資料夾',
       settingsBrowse: '瀏覽…',
       settingsSubfolder: '建立 dsh-notebook 子資料夾',
@@ -839,7 +938,18 @@ function createPlugin() {
       settingsAccessKey: 'Access key ID',
       settingsSecretKey: 'Secret access key',
       settingsProviderDisabled: '未設定',
-      settingsHelpIntro: '每個欄位旁的 ? 可看簡短說明；完整步驟在下方。',
+      settingsHelpIntro: '每個欄位旁的 ? 會直接跳到下方對應的教學段落；點開各儲存方式可看完整步驟。',
+      settingsGuideFit: '適合誰',
+      settingsGuidePrepare: '事前準備',
+      settingsGuideSteps: '逐步設定',
+      settingsGuideFields: '欄位填寫範例',
+      settingsGuideField: '欄位',
+      settingsGuideExample: '範例值',
+      settingsGuideNote: '說明',
+      settingsGuideErrors: '常見錯誤',
+      settingsGuideCause: '原因',
+      settingsGuideFix: '解法',
+      settingsGuideFieldHelp: '查看「{field}」的完整教學',
       settingsHelpLocal: '本地資料夾\n- 選擇任意絕對路徑（或輸入 ~/...）。\n- 資料夾不存在時會在儲存後建立。\n- dsh-learning-tutor 可以指向同一個資料夾。',
       settingsHelpGoogle: 'Google 雲盤\n- 在 Google Cloud Console 建立 OAuth 用戶端。\n- 啟用 Drive API，scope 使用 drive.file。\n- 測試模式的 refresh token 可能 7 天後失效。',
       settingsHelpGithub: 'GitHub\n- 建立具有 repo scope 的 personal access token。\n- 預設只允許私有倉庫；公開倉庫需要明確勾選。\n- token 寫入 secrets，不會寫進 settings.json。',
@@ -968,6 +1078,10 @@ function createPlugin() {
       copied: '已複製 Markdown',
       copyFailed: '複製失敗',
       download: '下載 .md',
+      downloadSaved: '已存到 {path}',
+      downloadFailed: '下載失敗：{error}',
+      revealDownload: '在 Finder／檔案總管中顯示',
+      downloadRevealFailed: '無法開啟檔案總管：{error}',
       deleteNote: '刪除筆記',
       deleteFolder: '刪除資料夾',
       deleteNoteTitle: '刪除這篇筆記？',
@@ -2097,6 +2211,10 @@ function createPlugin() {
         indexRebuild: () => rpc.call('index.rebuild', {}),
         editorStatus: () => rpc.call('editor.status', {}),
         checkEditorUpdate: () => rpc.call('editor.checkUpdate', {}),
+        startEditorUpdate: () => rpc.call('editor.startUpdate', {}, 90000),
+        editorUpdateStatus: () => rpc.call('editor.updateStatus', {}, 30000),
+        downloadNote: (path) => rpc.call('note.download', { path }),
+        revealDownload: () => rpc.call('note.revealDownload', {}),
         aiInfo: () => rpc.call('ai.info', {}),
         aiCatalog: () => rpc.call('ai.catalog', {}),
         aiOptimize: (path, action) => rpc.call('ai.optimize', { path, action }, 180000),
@@ -2991,28 +3109,6 @@ function createPlugin() {
         .slice(0, 90);
     }
 
-    function safeFileName(title) {
-      const cleaned = String(title || '').replace(/[\\/:*?"<>|]/g, ' ').trim();
-      return (cleaned === '' ? 'note' : cleaned).slice(0, 80);
-    }
-
-    function downloadMarkdown(note) {
-      try {
-        const blob = new Blob([note.content], { type: 'text/markdown;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = safeFileName(note.title) + '.md';
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-        return true;
-      } catch (error) {
-        return false;
-      }
-    }
-
     /**
      * Plain-text pastes from another document are usually Markdown. Only take
      * over when the clipboard has no HTML flavour (rich pastes keep their
@@ -3479,7 +3575,7 @@ function createPlugin() {
     }
 
     function NoteEditor(props) {
-      const { note, store, t, state, autoFocusTitle, onNotice, onDelete, onTitleFocused, onSaveNow } = props;
+      const { note, store, t, state, autoFocusTitle, onNotice, onDownloaded, onDelete, onTitleFocused, onSaveNow } = props;
       const notesSettings = state.notesSettings || DEFAULT_NOTES_SETTINGS;
       const [titleDraft, setTitleDraft] = React.useState(note.title);
       const [mode, setMode] = React.useState(notesSettings.defaultMode === 'markdown' ? 'markdown' : 'wysiwyg');
@@ -3660,6 +3756,27 @@ function createPlugin() {
           onNotice(t('copied'));
         } catch (error) {
           onNotice(t('copyFailed'));
+        }
+      };
+
+      const downloadMarkdown = async () => {
+        const report = typeof onDownloaded === 'function'
+          ? onDownloaded
+          : (value) => onNotice(value.error ? t('downloadFailed', { error: value.error }) : t('downloadSaved', { path: value.path }));
+        try {
+          // The host reads the file so the downloaded copy includes edits
+          // that are still waiting in the autosave debounce.
+          if (store.getSnapshot().dirty) {
+            const saved = await store.flush();
+            if (saved === false) {
+              report({ error: t('saveFailed') });
+              return;
+            }
+          }
+          const result = await store.downloadNote(note.id);
+          report({ path: result.path });
+        } catch (error) {
+          report({ error: errorMessage(error) });
         }
       };
 
@@ -4087,7 +4204,10 @@ function createPlugin() {
           'aria-label': t('editorLabel'),
           style: {
             '--dsh-nb-editor-font-size': notesSettings.fontSize + 'px',
-            '--dsh-nb-editor-line-width': notesSettings.lineWidth + 'px',
+            '--dsh-nb-editor-line-width':
+              notesSettings.lineWidthMode === 'custom'
+                ? notesSettings.lineWidth + 'px'
+                : 'min(100%, ' + AUTO_LINE_WIDTH_MAX + 'px)',
           },
         },
         h(
@@ -4146,7 +4266,7 @@ function createPlugin() {
             'div',
             { className: 'dsh-nb-editorActions' },
             h(IconButton, { label: t('copy'), icon: 'copy', size: 15, onClick: copyMarkdown }),
-            h(IconButton, { label: t('download'), icon: 'download', size: 15, onClick: () => downloadMarkdown(note) }),
+            h(IconButton, { label: t('download'), icon: 'download', size: 15, onClick: () => void downloadMarkdown() }),
             h(IconButton, {
               label: t('deleteNote'),
               icon: 'trash',
@@ -5005,6 +5125,10 @@ function createPlugin() {
       const [editorInfo, setEditorInfo] = React.useState(null);
       const [updateBusy, setUpdateBusy] = React.useState(false);
       const [updateError, setUpdateError] = React.useState(null);
+      const [updateDispatch, setUpdateDispatch] = React.useState(null);
+      const [updateDispatchBusy, setUpdateDispatchBusy] = React.useState(false);
+      const [updateDispatchError, setUpdateDispatchError] = React.useState(null);
+      const [updateConfirmOpen, setUpdateConfirmOpen] = React.useState(false);
       const [aiCatalog, setAiCatalog] = React.useState(null);
       const [aiCatalogBusy, setAiCatalogBusy] = React.useState(false);
       const [aiCatalogError, setAiCatalogError] = React.useState(null);
@@ -5020,6 +5144,7 @@ function createPlugin() {
       const [validationBusy, setValidationBusy] = React.useState(false);
       const [helpField, setHelpField] = React.useState(null);
       const [helpAnchor, setHelpAnchor] = React.useState(null);
+      const [openHelp, setOpenHelp] = React.useState({ local: true });
       const [saving, setSaving] = React.useState(false);
       const [saveError, setSaveError] = React.useState(null);
       const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -5080,6 +5205,12 @@ function createPlugin() {
             setSavedNotes(loadedNotes);
             void store.indexStatus().then(setIndexStatus).catch(() => {});
             void store.editorStatus().then(setEditorInfo).catch(() => {});
+            void store
+              .editorUpdateStatus()
+              .then((status) => {
+                if (status && status.state !== 'idle') setUpdateDispatch(status);
+              })
+              .catch(() => {});
             setDir(initial);
             setSavedDir(initial);
             setLoading(false);
@@ -5123,6 +5254,27 @@ function createPlugin() {
         document.addEventListener('pointerdown', close);
         return () => document.removeEventListener('pointerdown', close);
       }, [helpField]);
+
+      React.useEffect(() => {
+        if (updateDispatch === null || typeof updateDispatch.runId !== 'number') return undefined;
+        if (['success', 'failure', 'manual', 'idle'].includes(updateDispatch.state)) return undefined;
+        let alive = true;
+        const poll = async () => {
+          try {
+            const next = await store.editorUpdateStatus();
+            if (alive && next && next.state !== 'idle') setUpdateDispatch(next);
+          } catch (error) {
+            if (alive) {
+              setUpdateDispatch((previous) => (previous === null ? previous : { ...previous, error: errorMessage(error) }));
+            }
+          }
+        };
+        const timer = setInterval(() => void poll(), 2500);
+        return () => {
+          alive = false;
+          clearInterval(timer);
+        };
+      }, [updateDispatch?.state, updateDispatch?.runId]);
 
       const requestClose = () => {
         if (dirty) setDiscardOpen(true);
@@ -5267,48 +5419,128 @@ function createPlugin() {
         }
       };
 
-      const helpButton = (id, title, text, anchor) => {
-        const helpId = 'dsh-nb-help-pop-' + id;
-        const open = helpField?.id === id;
-        return h(
-          'span',
-          { className: 'dsh-nb-helpWrap', key: 'help-' + id },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'dsh-nb-helpBtn',
-              'aria-label': title,
-              'aria-expanded': open,
-              'aria-controls': helpId,
-              'aria-describedby': open ? helpId : undefined,
-              onClick: () => setHelpField(open ? null : { id, title, text, anchor }),
-            },
-            '?',
-          ),
-          open
-            ? h(
-                'div',
-                { id: helpId, className: 'dsh-nb-helpPop', role: 'tooltip' },
-                h('strong', null, title),
-                h('p', null, text),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'dsh-nb-helpLink',
-                    onClick: () => {
-                      setTab('help');
-                      setHelpAnchor(anchor);
-                      setHelpField(null);
-                    },
-                  },
-                  t('settingsViewFull'),
-                ),
-              )
-            : null,
-        );
+      const goToHelp = (anchor) => {
+        const section = findGuideSection(anchor);
+        setTab('help');
+        setHelpAnchor(anchor);
+        setHelpField(null);
+        if (section !== null) {
+          setOpenHelp((previous) => (previous[section] === true ? previous : { ...previous, [section]: true }));
+        }
       };
+
+      // Every ? is a direct jump: no intermediate popover. The guide row for
+      // the field uses the same id, so the browser lands on that exact field.
+      const helpButton = (id, title, text, anchor) =>
+        h(
+          'button',
+          {
+            key: 'help-' + id,
+            type: 'button',
+            className: 'dsh-nb-helpBtn',
+            'aria-label': title,
+            title,
+            onClick: (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              goToHelp(anchor);
+            },
+          },
+          '?',
+        );
+
+      const guideInline = (text) =>
+        String(text ?? '')
+          .split(/(`[^`]+`|\*\*[^*]+\*\*)/g)
+          .map((part, index) => {
+            if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
+              return h('code', { key: index, className: 'dsh-nb-guideInlineCode' }, part.slice(1, -1));
+            }
+            if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) {
+              return h('strong', { key: index }, part.slice(2, -2));
+            }
+            return part;
+          });
+
+      const renderGuide = (guide) =>
+        h(
+          'div',
+          { className: 'dsh-nb-guide' },
+          h('p', { className: 'dsh-nb-guideFit' }, h('strong', null, t('settingsGuideFit')), ' ', guideInline(guide.fit)),
+          h('h5', { className: 'dsh-nb-guideHeading' }, t('settingsGuidePrepare')),
+          h('ul', { className: 'dsh-nb-guideList' }, guide.prepare.map((item, index) => h('li', { key: index }, guideInline(item)))),
+          h('h5', { className: 'dsh-nb-guideHeading' }, t('settingsGuideSteps')),
+          h(
+            'ol',
+            { className: 'dsh-nb-guideSteps' },
+            guide.steps.map((step, index) =>
+              h(
+                'li',
+                { key: index },
+                h('strong', { className: 'dsh-nb-guideStepTitle' }, guideInline(step.title)),
+                h('p', { className: 'dsh-nb-guideStepText' }, guideInline(step.text)),
+                typeof step.code === 'string' && step.code !== '' ? h('pre', { className: 'dsh-nb-guideCode' }, step.code) : null,
+              ),
+            ),
+          ),
+          h('h5', { className: 'dsh-nb-guideHeading' }, t('settingsGuideFields')),
+          h(
+            'div',
+            { className: 'dsh-nb-guideTableWrap' },
+            h(
+              'table',
+              { className: 'dsh-nb-guideTable' },
+              h(
+                'thead',
+                null,
+                h(
+                  'tr',
+                  null,
+                  h('th', null, t('settingsGuideField')),
+                  h('th', null, t('settingsGuideExample')),
+                  h('th', null, t('settingsGuideNote')),
+                ),
+              ),
+              h(
+                'tbody',
+                null,
+                guide.fields.map((field) =>
+                  h(
+                    'tr',
+                    { key: field.id, id: 'dsh-nb-help-' + field.id },
+                    h('td', { className: 'dsh-nb-guideFieldName' }, field.name),
+                    h('td', null, h('code', { className: 'dsh-nb-guideInlineCode' }, field.example)),
+                    h('td', null, guideInline(field.note)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          h('h5', { className: 'dsh-nb-guideHeading' }, t('settingsGuideErrors')),
+          h(
+            'ul',
+            { className: 'dsh-nb-guideErrors' },
+            guide.errors.map((item, index) =>
+              h(
+                'li',
+                { key: index, className: 'dsh-nb-guideError' },
+                h('strong', { className: 'dsh-nb-guideErrorSymptom' }, guideInline(item.symptom)),
+                h(
+                  'div',
+                  { className: 'dsh-nb-guideErrorLine' },
+                  h('span', { className: 'dsh-nb-guideErrorLabel' }, t('settingsGuideCause')),
+                  guideInline(item.cause),
+                ),
+                h(
+                  'div',
+                  { className: 'dsh-nb-guideErrorLine' },
+                  h('span', { className: 'dsh-nb-guideErrorLabel' }, t('settingsGuideFix')),
+                  guideInline(item.fix),
+                ),
+              ),
+            ),
+          ),
+        );
 
       const fieldLabel = (label, help) =>
         h('div', { className: 'dsh-nb-fieldLabel' }, h('span', null, label), help || null);
@@ -5332,7 +5564,7 @@ function createPlugin() {
           { className: 'dsh-nb-field' },
           fieldLabel(
             t('settingsPathLabel'),
-            helpButton('dir', t('helpDirTitle'), t('helpDirText'), 'local'),
+            helpButton('dir', t('helpDirTitle'), t('helpDirText'), 'local-dir'),
           ),
           h(
             'div',
@@ -5353,14 +5585,19 @@ function createPlugin() {
           ),
         ),
         h(
-          'label',
-          { className: 'dsh-nb-check' },
-          h('input', {
-            type: 'checkbox',
-            checked: useSubfolder,
-            onChange: (event) => setUseSubfolder(event.target.checked),
-          }),
-          h('span', null, t('settingsSubfolder')),
+          'div',
+          { className: 'dsh-nb-checkWithHelp' },
+          h(
+            'label',
+            { className: 'dsh-nb-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: useSubfolder,
+              onChange: (event) => setUseSubfolder(event.target.checked),
+            }),
+            h('span', null, t('settingsSubfolder')),
+          ),
+          helpButton('subfolder', t('helpSubfolderTitle'), t('helpSubfolderText'), 'local-subfolder'),
         ),
         h(
           'div',
@@ -5383,7 +5620,7 @@ function createPlugin() {
           { className: 'dsh-nb-field' },
           fieldLabel(
             t('settingsSearchLabel'),
-            helpButton('search', t('helpSearchTitle'), t('helpSearchText'), 'local'),
+            helpButton('search', t('helpSearchTitle'), t('helpSearchText'), 'local-search'),
           ),
           h(
             'select',
@@ -5490,28 +5727,33 @@ function createPlugin() {
           'div',
           { className: 'dsh-nb-providerHead' },
           h(
-            'label',
-            { className: 'dsh-nb-check' },
-            h('input', {
-              type: 'checkbox',
-              role: 'switch',
-              'aria-checked': syncState.provider === id,
-              checked: syncState.provider === id,
-              onChange: (event) => {
-                setSwitchNotice(null);
-                setSync((previous) => {
-                  if (previous === null) return previous;
-                  if (event.target.checked) {
-                    if (previous.provider !== 'off' && previous.provider !== id) {
-                      setSwitchNotice({ provider: id, from: previous.provider });
+            'div',
+            { className: 'dsh-nb-checkWithHelp' },
+            h(
+              'label',
+              { className: 'dsh-nb-check' },
+              h('input', {
+                type: 'checkbox',
+                role: 'switch',
+                'aria-checked': syncState.provider === id,
+                checked: syncState.provider === id,
+                onChange: (event) => {
+                  setSwitchNotice(null);
+                  setSync((previous) => {
+                    if (previous === null) return previous;
+                    if (event.target.checked) {
+                      if (previous.provider !== 'off' && previous.provider !== id) {
+                        setSwitchNotice({ provider: id, from: previous.provider });
+                      }
+                      return { ...previous, provider: id };
                     }
-                    return { ...previous, provider: id };
-                  }
-                  return previous.provider === id ? { ...previous, provider: 'off' } : previous;
-                });
-              },
-            }),
-            h('span', null, t('settingsEnableSync')),
+                    return previous.provider === id ? { ...previous, provider: 'off' } : previous;
+                  });
+                },
+              }),
+              h('span', null, t('settingsEnableSync')),
+            ),
+            helpButton(id + '-enable', t('settingsGuideFieldHelp', { field: t('settingsEnableSync') }), '', id + '-enable'),
           ),
           switchNotice?.provider === id
             ? h('p', { className: 'dsh-nb-settingsHint', role: 'status' }, t('settingsSwitchProvider', { from: providerTitle(switchNotice.from) }))
@@ -5546,8 +5788,15 @@ function createPlugin() {
       const textField = (label, value, onChange, options = {}) =>
         h(
           'label',
-          { className: 'dsh-nb-field' },
-          h('span', { className: 'dsh-nb-fieldLabel' }, label),
+          { key: options.helpAnchor || label, className: 'dsh-nb-field' },
+          h(
+            'span',
+            { className: 'dsh-nb-fieldLabel' },
+            label,
+            options.helpAnchor
+              ? helpButton('field-' + options.helpAnchor, t('settingsGuideFieldHelp', { field: label }), '', options.helpAnchor)
+              : null,
+          ),
           h('input', {
             type: options.password ? 'password' : 'text',
             className: 'dsh-nb-settingsInput',
@@ -5557,15 +5806,16 @@ function createPlugin() {
             onChange: (event) => onChange(event.target.value),
           }),
         );
-      const secretField = (label, id, field, configured) =>
+      const secretField = (label, id, field, configured, helpAnchor) =>
         h(
           'label',
-          { className: 'dsh-nb-field' },
+          { key: helpAnchor || 'secret-' + id + '-' + field, className: 'dsh-nb-field' },
           h(
             'span',
             { className: 'dsh-nb-fieldLabel' },
             label,
             configured ? h('span', { className: 'dsh-nb-secretBadge' }, t('settingsSecretSet')) : null,
+            helpAnchor ? helpButton('field-' + helpAnchor, t('settingsGuideFieldHelp', { field: label }), '', helpAnchor) : null,
           ),
           h('input', {
             type: 'password',
@@ -5587,52 +5837,71 @@ function createPlugin() {
           fields = [
             fieldGrid(
               'github-identity',
-              textField(t('settingsOwner'), config.owner, (value) => updateProvider('github', { owner: value })),
-              textField(t('settingsRepo'), config.repo, (value) => updateProvider('github', { repo: value })),
+              textField(t('settingsOwner'), config.owner, (value) => updateProvider('github', { owner: value }), {
+                helpAnchor: 'github-owner',
+              }),
+              textField(t('settingsRepo'), config.repo, (value) => updateProvider('github', { repo: value }), {
+                helpAnchor: 'github-repo',
+              }),
             ),
             fieldGrid(
               'github-location',
-              textField(t('settingsBranch'), config.branch, (value) => updateProvider('github', { branch: value })),
+              textField(t('settingsBranch'), config.branch, (value) => updateProvider('github', { branch: value }), {
+                helpAnchor: 'github-branch',
+              }),
               textField(t('settingsPathPrefix'), config.path, (value) => updateProvider('github', { path: value }), {
                 placeholder: 'notebook/',
+                helpAnchor: 'github-path',
               }),
             ),
-            secretField(t('settingsToken'), 'github', 'token', secrets.github === true),
+            secretField(t('settingsToken'), 'github', 'token', secrets.github === true, 'github-token'),
             h(
-              'label',
-              { className: 'dsh-nb-check' },
-              h('input', {
-                type: 'checkbox',
-                checked: config.allowPublic === true,
-                onChange: (event) => updateProvider('github', { allowPublic: event.target.checked }),
-              }),
-              h('span', null, t('settingsAllowPublic')),
+              'div',
+              { key: 'github-allow-public', className: 'dsh-nb-checkWithHelp' },
+              h(
+                'label',
+                { className: 'dsh-nb-check' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: config.allowPublic === true,
+                  onChange: (event) => updateProvider('github', { allowPublic: event.target.checked }),
+                }),
+                h('span', null, t('settingsAllowPublic')),
+              ),
+              helpButton('field-github-allow-public', t('settingsGuideFieldHelp', { field: t('settingsAllowPublic') }), '', 'github-allow-public'),
             ),
           ];
         } else if (provider === 'google') {
           fields = [
-            textField(t('settingsClientId'), config.clientId, (value) => updateProvider('google', { clientId: value })),
+            textField(t('settingsClientId'), config.clientId, (value) => updateProvider('google', { clientId: value }), {
+              helpAnchor: 'google-client-id',
+            }),
             fieldGrid(
               'google-secrets',
-              secretField(t('settingsClientSecret'), 'google', 'clientSecret', secrets.google === true),
-              secretField(t('settingsRefreshToken'), 'google', 'refreshToken', secrets.google === true),
+              secretField(t('settingsClientSecret'), 'google', 'clientSecret', secrets.google === true, 'google-client-secret'),
+              secretField(t('settingsRefreshToken'), 'google', 'refreshToken', secrets.google === true, 'google-refresh-token'),
             ),
             textField(t('settingsFolderId'), config.folderId, (value) => updateProvider('google', { folderId: value }), {
               placeholder: 'dsh-notebook',
+              helpAnchor: 'google-folder-id',
             }),
           ];
         } else if (provider === 'webdav') {
           fields = [
             textField(t('settingsBaseUrl'), config.baseUrl, (value) => updateProvider('webdav', { baseUrl: value }), {
               placeholder: 'https://cloud.example.com/remote.php/dav/files/user',
+              helpAnchor: 'webdav-url',
             }),
             fieldGrid(
               'webdav-auth',
-              textField(t('settingsUsername'), config.username, (value) => updateProvider('webdav', { username: value })),
-              secretField(t('settingsWebdavSecret'), 'webdav', WEBDAV_SECRET_FIELD, secrets.webdav === true),
+              textField(t('settingsUsername'), config.username, (value) => updateProvider('webdav', { username: value }), {
+                helpAnchor: 'webdav-username',
+              }),
+              secretField(t('settingsWebdavSecret'), 'webdav', WEBDAV_SECRET_FIELD, secrets.webdav === true, 'webdav-password'),
             ),
             textField(t('settingsRemotePath'), config.path, (value) => updateProvider('webdav', { path: value }), {
               placeholder: 'notebook',
+              helpAnchor: 'webdav-path',
             }),
           ];
         } else {
@@ -5641,22 +5910,29 @@ function createPlugin() {
               's3-endpoint',
               textField(t('settingsEndpoint'), config.endpoint, (value) => updateProvider('s3', { endpoint: value }), {
                 placeholder: 'https://s3.ap-northeast-1.amazonaws.com',
+                helpAnchor: 's3-endpoint',
               }),
               textField(t('settingsRegion'), config.region, (value) => updateProvider('s3', { region: value }), {
                 placeholder: 'ap-northeast-1',
+                helpAnchor: 's3-region',
               }),
             ),
             fieldGrid(
               's3-bucket',
-              textField(t('settingsBucket'), config.bucket, (value) => updateProvider('s3', { bucket: value })),
+              textField(t('settingsBucket'), config.bucket, (value) => updateProvider('s3', { bucket: value }), {
+                helpAnchor: 's3-bucket',
+              }),
               textField(t('settingsPrefix'), config.prefix, (value) => updateProvider('s3', { prefix: value }), {
                 placeholder: 'notebook',
+                helpAnchor: 's3-prefix',
               }),
             ),
             fieldGrid(
               's3-auth',
-              textField(t('settingsAccessKey'), config.accessKeyId, (value) => updateProvider('s3', { accessKeyId: value })),
-              secretField(t('settingsSecretKey'), 's3', 'secretAccessKey', secrets.s3 === true),
+              textField(t('settingsAccessKey'), config.accessKeyId, (value) => updateProvider('s3', { accessKeyId: value }), {
+                helpAnchor: 's3-access-key-id',
+              }),
+              secretField(t('settingsSecretKey'), 's3', 'secretAccessKey', secrets.s3 === true, 's3-secret-access-key'),
             ),
           ];
         }
@@ -5684,10 +5960,7 @@ function createPlugin() {
             {
               type: 'button',
               className: 'dsh-nb-helpLink',
-              onClick: () => {
-                setTab('help');
-                setHelpAnchor(provider);
-              },
+              onClick: () => goToHelp(provider),
             },
             t('settingsViewFull'),
           ),
@@ -5699,6 +5972,7 @@ function createPlugin() {
       const runUpdateCheck = async () => {
         setUpdateBusy(true);
         setUpdateError(null);
+        setUpdateDispatchError(null);
         try {
           const result = await store.checkEditorUpdate();
           setEditorInfo((previous) => ({
@@ -5715,6 +5989,51 @@ function createPlugin() {
           setUpdateBusy(false);
         }
       };
+      const startUpdate = async () => {
+        setUpdateConfirmOpen(false);
+        setUpdateDispatchBusy(true);
+        setUpdateDispatchError(null);
+        try {
+          const result = await store.startEditorUpdate();
+          setUpdateDispatch(result);
+          if (result?.state === 'manual' && typeof result.url === 'string' && typeof window !== 'undefined') {
+            try {
+              window.open(result.url, '_blank', 'noopener,noreferrer');
+            } catch (error) {
+              /* the manual link is still shown in the settings panel */
+            }
+          }
+        } catch (error) {
+          setUpdateDispatchError(errorMessage(error));
+        } finally {
+          setUpdateDispatchBusy(false);
+        }
+      };
+      const updateWorkflowStatusText = () => {
+        if (updateDispatch === null) return '';
+        switch (updateDispatch.state) {
+          case 'queued':
+            return t('settingsUpdateQueued');
+          case 'dispatched':
+            return t('settingsUpdateDispatched');
+          case 'in_progress':
+            return t('settingsUpdateInProgress');
+          case 'success':
+            return t('settingsUpdateSucceeded');
+          case 'failure':
+            return t('settingsUpdateFailed');
+          case 'manual':
+            return t('settingsUpdateManual', { reason: updateDispatch.reason || 'GitHub Actions' });
+          default:
+            return '';
+        }
+      };
+      const updateInFlight =
+        updateDispatch !== null && ['queued', 'in_progress', 'dispatched'].includes(updateDispatch.state);
+      const updateSucceeded =
+        updateDispatch !== null &&
+        updateDispatch.state === 'success' &&
+        updateDispatch.targetVersion === editorInfo?.latestTiptap;
       const numberField = (label, value, min, max, step, onChange) =>
         h(
           'label',
@@ -5783,7 +6102,42 @@ function createPlugin() {
           'div',
           { className: 'dsh-nb-settingsGrid' },
           numberField(t('settingsFontSize'), notes?.fontSize, 12, 24, 1, (value) => updateNotes({ fontSize: value })),
-          numberField(t('settingsLineWidth'), notes?.lineWidth, 480, 1200, 10, (value) => updateNotes({ lineWidth: value })),
+          h(
+            'div',
+            { className: 'dsh-nb-field' },
+            h('span', { className: 'dsh-nb-fieldLabel' }, t('settingsLineWidth')),
+            h(
+              'div',
+              { className: 'dsh-nb-lineWidthRow' },
+              h(
+                'select',
+                {
+                  className: 'dsh-nb-settingsInput',
+                  'aria-label': t('settingsLineWidth'),
+                  value: notes?.lineWidthMode || 'auto',
+                  onChange: (event) => updateNotes({ lineWidthMode: event.target.value }),
+                },
+                h('option', { value: 'auto' }, t('settingsLineWidthAuto')),
+                h('option', { value: 'custom' }, t('settingsLineWidthCustom')),
+              ),
+              notes?.lineWidthMode === 'custom'
+                ? h('input', {
+                    type: 'number',
+                    className: 'dsh-nb-settingsInput dsh-nb-numberInput',
+                    'aria-label': t('settingsLineWidth'),
+                    min: 480,
+                    max: 1200,
+                    step: 10,
+                    value: notes?.lineWidth ?? '',
+                    onChange: (event) => {
+                      const next = Number(event.target.value);
+                      if (Number.isFinite(next)) updateNotes({ lineWidth: next });
+                    },
+                  })
+                : null,
+            ),
+            h('p', { className: 'dsh-nb-settingsHint' }, t('settingsLineWidthHint')),
+          ),
         ),
         h(
           'div',
@@ -5853,22 +6207,73 @@ function createPlugin() {
             { type: 'button', className: 'dsh-nb-btn', disabled: updateBusy, onClick: () => void runUpdateCheck() },
             updateBusy ? t('settingsCheckingUpdate') : t('settingsCheckUpdate'),
           ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dsh-nb-btn dsh-nb-btn-primary',
+              disabled:
+                updateBusy ||
+                updateDispatchBusy ||
+                editorInfo?.updateAvailable !== true ||
+                updateInFlight ||
+                updateSucceeded,
+              onClick: () => setUpdateConfirmOpen(true),
+            },
+            updateDispatchBusy ? t('settingsStartingUpdate') : t('settingsStartUpdate'),
+          ),
         ),
+        updateDispatchError === null
+          ? null
+          : h('p', { className: 'dsh-nb-validation isBad', role: 'alert' }, t('settingsUpdateStartError', { error: updateDispatchError })),
+        updateDispatch === null
+          ? null
+          : h(
+              'div',
+              { className: 'dsh-nb-updateStatus', role: 'status', 'aria-live': 'polite' },
+              h('p', { className: 'dsh-nb-settingsHint' }, updateWorkflowStatusText()),
+              updateDispatch.error
+                ? h('p', { className: 'dsh-nb-settingsHint' }, t('settingsUpdateStatusError', { error: updateDispatch.error }))
+                : null,
+              updateDispatch.url
+                ? h(
+                    'a',
+                    { href: updateDispatch.url, target: '_blank', rel: 'noopener noreferrer', className: 'dsh-nb-helpLink' },
+                    updateDispatch.state === 'manual' ? t('settingsUpdateOpenActions') : t('settingsUpdateOpenRun'),
+                  )
+                : null,
+            ),
       );
 
+      const showZhTwGuide = t('panel') === '筆記本';
       const helpPanel = h(
         'div',
         { className: 'dsh-nb-settingsPanel' },
         h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsTabHelp')),
         h('p', { className: 'dsh-nb-settingsText' }, t('settingsHelpIntro')),
-        SETTINGS_HELP_SECTIONS.map((section) =>
-          h(
-            'section',
-            { key: section.id, id: 'dsh-nb-help-' + section.id, className: 'dsh-nb-helpSection' },
-            h('h4', { className: 'dsh-nb-helpHeading' }, t(section.label)),
-            h('p', { className: 'dsh-nb-helpBody' }, t(section.text)),
-          ),
-        ),
+        SETTINGS_HELP_SECTIONS.map((section) => {
+          const guide = showZhTwGuide ? SETTINGS_GUIDES_ZH_TW[section.id] : null;
+          return h(
+            'details',
+            {
+              key: section.id,
+              id: 'dsh-nb-help-' + section.id,
+              className: 'dsh-nb-helpSection dsh-nb-guideSection',
+              open: openHelp[section.id] === true,
+              onToggle: (event) => {
+                const nextOpen = event.currentTarget.open;
+                setOpenHelp((previous) => (previous[section.id] === nextOpen ? previous : { ...previous, [section.id]: nextOpen }));
+              },
+            },
+            h(
+              'summary',
+              { className: 'dsh-nb-helpSummary' },
+              h('span', { className: 'dsh-nb-helpHeading' }, t(section.label)),
+              h('span', { className: 'dsh-nb-helpChevron', 'aria-hidden': 'true' }, '▾'),
+            ),
+            guide !== null ? renderGuide(guide) : h('p', { className: 'dsh-nb-helpBody' }, t(section.text)),
+          );
+        }),
       );
 
       let panel = null;
@@ -6029,6 +6434,45 @@ function createPlugin() {
                   ),
                 )
               : null,
+            updateConfirmOpen
+              ? h(
+                  'div',
+                  { className: 'dsh-nb-settingsDiscard' },
+                  h(
+                    'div',
+                    { className: 'dsh-nb-settingsDiscardPanel', role: 'alertdialog', 'aria-modal': 'true' },
+                    h('h3', { className: 'dsh-nb-settingsHeading' }, t('settingsUpdateConfirmTitle')),
+                    h(
+                      'p',
+                      { className: 'dsh-nb-settingsText dsh-nb-updateConfirmVersions' },
+                      t('settingsUpdateConfirmVersions', {
+                        current: editorInfo?.tiptap || '—',
+                        target: editorInfo?.latestTiptap || '—',
+                      }),
+                    ),
+                    h(
+                      'p',
+                      { className: 'dsh-nb-settingsHint' },
+                      t('settingsUpdateConfirmBody', { target: editorInfo?.latestTiptap || '' }),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-nb-settingsFooterActions' },
+                      h('button', { type: 'button', className: 'dsh-nb-btn', onClick: () => setUpdateConfirmOpen(false) }, t('cancel')),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dsh-nb-btn dsh-nb-btn-primary',
+                          disabled: updateDispatchBusy,
+                          onClick: () => void startUpdate(),
+                        },
+                        t('settingsUpdateConfirmAction'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           ),
         ),
         document.body,
@@ -6042,6 +6486,7 @@ function createPlugin() {
       const [confirm, setConfirm] = React.useState(null);
       const [focusNoteId, setFocusNoteId] = React.useState(null);
       const [notice, setNotice] = React.useState(null);
+      const [downloadNotice, setDownloadNotice] = React.useState(null);
       const [dragWidth, setDragWidth] = React.useState(null);
       const [settingsOpen, setSettingsOpen] = React.useState(false);
       const noticeTimerRef = React.useRef(null);
@@ -6087,9 +6532,25 @@ function createPlugin() {
       };
 
       const showNotice = (text) => {
+        setDownloadNotice(null);
         setNotice(text);
         if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
         noticeTimerRef.current = setTimeout(() => setNotice(null), 2400);
+      };
+
+      const showDownloadNotice = (result) => {
+        setNotice(null);
+        setDownloadNotice(result);
+        if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = setTimeout(() => setDownloadNotice(null), 12000);
+      };
+
+      const revealDownloaded = async () => {
+        try {
+          await store.revealDownload();
+        } catch (error) {
+          showNotice(t('downloadRevealFailed', { error: errorMessage(error) }));
+        }
       };
 
       const activeNote = state.notes.find((note) => note.id === state.activeNoteId) || null;
@@ -6284,6 +6745,7 @@ function createPlugin() {
                 autoFocusTitle: focusNoteId === activeNote.id,
                 onTitleFocused: () => setFocusNoteId(null),
                 onNotice: showNotice,
+                onDownloaded: showDownloadNotice,
                 onDelete: requestDeleteNote,
                 onSaveNow: saveNow,
               }),
@@ -6291,6 +6753,24 @@ function createPlugin() {
         notice === null
           ? null
           : h('div', { className: 'dsh-nb-toast', role: 'status', 'aria-live': 'polite' }, notice),
+        downloadNotice === null
+          ? null
+          : h(
+              'div',
+              { className: 'dsh-nb-downloadToast', role: 'status', 'aria-live': 'polite' },
+              downloadNotice.error !== undefined
+                ? h('span', { className: 'dsh-nb-downloadToastText' }, t('downloadFailed', { error: downloadNotice.error }))
+                : h(
+                    React.Fragment,
+                    null,
+                    h('span', { className: 'dsh-nb-downloadToastText' }, t('downloadSaved', { path: downloadNotice.path })),
+                    h(
+                      'button',
+                      { type: 'button', className: 'dsh-nb-downloadToastAction', onClick: () => void revealDownloaded() },
+                      t('revealDownload'),
+                    ),
+                  ),
+            ),
         settingsOpen
           ? h(SettingsDialog, {
               t,
@@ -6468,8 +6948,11 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsHeading{margin:0;font-size:14px;line-height:22px;font-weight:600;}
 .dsh-nb-settingsText{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-settingsHint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);}
-.dsh-nb-editor .dsh-nb-prose{max-width:var(--dsh-nb-editor-line-width,720px);margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,14px);}
-.dsh-nb-editor .dsh-nb-sourceArea{max-width:var(--dsh-nb-editor-line-width,720px);margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,13.5px);}
+.dsh-nb-editor .dsh-nb-prose{max-width:var(--dsh-nb-editor-line-width,min(100%,1040px));margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,14px);}
+.dsh-nb-editor .dsh-nb-sourceArea{max-width:var(--dsh-nb-editor-line-width,min(100%,1040px));margin-left:auto;margin-right:auto;font-size:var(--dsh-nb-editor-font-size,13.5px);}
+.dsh-nb-lineWidthRow{display:flex;align-items:center;gap:8px;min-width:0;}
+.dsh-nb-lineWidthRow>.dsh-nb-settingsInput{flex:1 1 auto;min-width:0;}
+.dsh-nb-lineWidthRow>.dsh-nb-numberInput{flex:0 0 96px;width:96px;}
 .dsh-nb-settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .dsh-nb-settingsGrid>.dsh-nb-field{align-self:start;min-width:0;}
 .dsh-nb-modelPicker{position:relative;min-width:0;}
@@ -6513,6 +6996,9 @@ html[data-platform='darwin'] .dsh-nb-editorHead{padding-top:calc(13px + var(--ds
 .dsh-nb-settingsTextarea:focus{border-color:var(--dsw-alias-state-business-primary);}
 .dsh-nb-aboutList{display:grid;gap:6px;}
 .dsh-nb-aboutRow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;line-height:20px;}
+.dsh-nb-updateStatus{display:grid;gap:4px;padding:9px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);}
+.dsh-nb-updateStatus .dsh-nb-helpLink{font-size:12px;line-height:18px;}
+.dsh-nb-updateConfirmVersions{font-weight:600;color:var(--dsw-alias-label-primary);}
 .dsh-nb-aboutValue{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;text-align:right;}
 .dsh-nb-settingsError{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;}
 .dsh-nb-settingsDivider{height:.5px;background:var(--dsw-alias-border-l1);margin:4px 0;}
@@ -6546,6 +7032,34 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-helpSection{display:grid;gap:4px;padding:10px 0;border-top:.5px solid var(--dsw-alias-border-l1);}
 .dsh-nb-helpHeading{margin:0;font-size:13px;line-height:20px;font-weight:600;}
 .dsh-nb-helpBody{margin:0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);white-space:pre-line;overflow-wrap:anywhere;}
+.dsh-nb-checkWithHelp{display:flex;align-items:center;gap:7px;}
+.dsh-nb-checkWithHelp>.dsh-nb-check{flex:0 1 auto;}
+.dsh-nb-guideSection{display:block;padding:0;border-top:.5px solid var(--dsw-alias-border-l1);}
+.dsh-nb-helpSummary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;cursor:pointer;list-style:none;color:var(--dsw-alias-label-primary);}
+.dsh-nb-helpSummary::-webkit-details-marker{display:none;}
+.dsh-nb-helpSummary .dsh-nb-helpHeading{display:block;}
+.dsh-nb-helpChevron{flex:none;font-size:11px;line-height:1;transition:transform 120ms ease;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-guideSection[open]>.dsh-nb-helpSummary .dsh-nb-helpChevron{transform:rotate(180deg);}
+.dsh-nb-guide{display:grid;gap:8px;padding:0 0 16px;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);}
+.dsh-nb-guideFit{margin:0;color:var(--dsw-alias-label-primary);}
+.dsh-nb-guideHeading{margin:8px 0 0;font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dsh-nb-guideList,.dsh-nb-guideSteps,.dsh-nb-guideErrors{margin:0;padding-left:20px;display:grid;gap:6px;}
+.dsh-nb-guideSteps>li{padding-left:2px;}
+.dsh-nb-guideStepTitle{color:var(--dsw-alias-label-primary);}
+.dsh-nb-guideStepText{margin:2px 0 0;}
+.dsh-nb-guideInlineCode{padding:1px 4px;border-radius:4px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11.5px;overflow-wrap:anywhere;}
+.dsh-nb-guideCode{margin:4px 0 0;padding:8px 10px;border-radius:6px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11.5px;line-height:18px;overflow:auto;white-space:pre;}
+.dsh-nb-guideTableWrap{overflow-x:auto;}
+.dsh-nb-guideTable{width:100%;border-collapse:collapse;font-size:12px;line-height:18px;}
+.dsh-nb-guideTable th,.dsh-nb-guideTable td{padding:6px 8px;border:.5px solid var(--dsw-alias-border-l1);text-align:left;vertical-align:top;overflow-wrap:anywhere;}
+.dsh-nb-guideTable th{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:600;white-space:nowrap;}
+.dsh-nb-guideTable tr{scroll-margin-top:8px;}
+.dsh-nb-guideTable tr:target{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
+.dsh-nb-guideFieldName{color:var(--dsw-alias-label-primary);font-weight:600;}
+.dsh-nb-guideError{padding-left:2px;}
+.dsh-nb-guideErrorSymptom{color:var(--dsw-alias-label-primary);}
+.dsh-nb-guideErrorLine{margin-top:2px;}
+.dsh-nb-guideErrorLabel{display:inline-block;margin-right:4px;color:var(--dsw-alias-label-primary);font-weight:600;}
 .dsh-nb-settingsFooter{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);}
 .dsh-nb-settingsStatus{flex:1;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dsh-nb-settingsFooterActions{display:flex;align-items:center;gap:8px;flex:none;}
@@ -6652,6 +7166,10 @@ html[data-platform='darwin'] .dsh-nb-homeInner{padding-top:calc(40px + var(--dsh
 .dsh-nb-dialogBody{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}
 .dsh-nb-dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
 .dsh-nb-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:25;max-width:70%;padding:7px 14px;border-radius:16px;background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:12px;line-height:18px;box-shadow:var(--dsw-shadow-lv2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dsh-nb-downloadToast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:26;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(78%,720px);box-sizing:border-box;padding:8px 10px 8px 14px;border-radius:12px;background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:12px;line-height:18px;box-shadow:var(--dsw-shadow-lv2);}
+.dsh-nb-downloadToastText{min-width:0;overflow-wrap:anywhere;}
+.dsh-nb-downloadToastAction{flex:none;padding:3px 9px;border:0;border-radius:6px;background:rgba(255,255,255,.16);color:inherit;font:inherit;cursor:pointer;}
+.dsh-nb-downloadToastAction:hover{background:rgba(255,255,255,.26);}
 }
 @media (max-width:760px){
 .dsh-nb-page{flex-direction:column;}

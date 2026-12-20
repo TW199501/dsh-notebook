@@ -10,7 +10,7 @@
 | 類型                  | 第 3 種：自有專案（沒有上游）                     |
 | 本 repo（`origin`） | `TW199501/dsh-notebook`                         |
 | 部署位置              | 無部署環境；使用者以 `dsh plugin add` 直接安裝 |
-| 版本與 tag            | 套件自有語意版本；tag 為 `v<package.json version>`，由 `tools/release.mjs` 建立。bundle 以 DSH `0.2.2-rc.5` 的 Web 模組表建置，DSH 升級後需重新建置並升版 |
+| 版本與 tag            | 套件自有語意版本；tag 為 `v<package.json version>`，由 `tools/release.mjs` 建立。bundle 以 DSH `0.3.0-rc.4` 的 Web 模組表建置，DSH 升級後需重新建置並升版 |
 
 行尾：LF，由 `.gitattributes` 規定（範本：elf-team-rule `assets/gitattributes`）
 

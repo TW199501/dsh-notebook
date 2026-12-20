@@ -33,7 +33,7 @@
 - 新增 `tools/check-update.mjs`：gh、已儲存 token、手動頁面三條路徑、狀態輪詢與 host RPC 防護（全部用 fake，不會實際觸發 workflow）；納入 CI。
 - 新增 `tools/check-ui.mjs`：用 happy-dom＋真的 React 載入 bundle，開啟設定視窗、從欄位 `?` 跳到教學列、切換行寬 auto／自訂，並用假 RPC 驗證更新確認、queued 狀態、run 連結、success 輪詢與下載提示／顯示檔案位置按鈕。
 - `tools/check-host.mjs`：預設行寬改為 auto、720／780 舊值移轉、自訂值保留、Downloads 寫入／同名遞增／缺資料夾錯誤。
-- README、locale 版本與 CHANGELOG 更新；版本 `1.4.0` → `1.5.0`。
+- README、locale 版本與 CHANGELOG 更新；版本 `1.4.0` → `1.5.0`。README 的執行環境說明更新為 DeepSeek Harness `0.3.0-rc.4`／React `19.3.1`。
 
 ## [1.4.0] — 2026-12-15
 

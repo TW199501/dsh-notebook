@@ -20,6 +20,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
+import { NotebookCodeBlock } from './code-block-view.js';
 
 /*
  * Official TipTap extensions whose syntax is not in CommonMark need custom
@@ -219,7 +220,15 @@ export function createEditorExtensions(t) {
     StarterKit.configure({
       heading: false,
       paragraph: false,
+      codeBlock: false,
       link: { openOnClick: false, autolink: true, linkOnPaste: true },
+    }),
+    NotebookCodeBlock.configure({
+      labels: {
+        copy: t('codeBlockCopy'),
+        copied: t('codeBlockCopied'),
+        failed: t('codeBlockCopyFailed'),
+      },
     }),
     AlignedParagraph,
     AlignedHeading,
@@ -241,4 +250,3 @@ export function createEditorExtensions(t) {
   ];
   return extensions;
 }
-

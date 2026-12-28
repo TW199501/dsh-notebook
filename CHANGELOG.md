@@ -2,6 +2,39 @@
 
 本專案依語意化版本；版本 tag 為 `v<package.json version>`。更早版本的完整說明在 [GitHub Releases](https://github.com/TW199501/dsh-notebook/releases)。
 
+## [1.8.0] — 2026-12-29
+
+### 新功能與改善
+
+- **Mermaid 圖表自動渲染**：WYSIWYG 編輯器中語言為 `mermaid` 的 fenced code block 會在原始碼下方自動顯示 Mermaid 渲染的 SVG；原始碼仍可編輯、複製，Markdown 存檔格式不變。非 `mermaid` 的程式碼區塊不受影響。
+- 編輯 mermaid 區塊後 debounce 400ms 才重繪，並用 token 丟棄過期結果；多個區塊的渲染透過佇列序列化，避免 Mermaid 共用渲染狀態衝突。載入中／成功／錯誤各有 `data-state`，錯誤會顯示「Mermaid 圖表渲染失敗」與解析訊息。
+- 使用 Mermaid 13 的 `render(id, source)` API；初始化為 `securityLevel: 'strict'`、`suppressErrorRendering: true`、`startOnLoad: false`，並依 DSH 的 `body[data-ds-dark-theme]` 選 `dark` 或 `default` 主題。渲染後清除 Mermaid 留下的暫存 DOM。
+- `src/mermaid-render.js` 動態 import `mermaid@13.0.0`（新增 devDependency，已納入 client bundle；沒有 CDN／網路請求）。client bundle 約從 0.78 MiB 增至 3.31 MiB；只有 mermaid 區塊會觸發實際渲染。
+- `src/code-block-view.js` 的 NodeView 加入 Mermaid 預覽容器、loading/ready/error 狀態與三語 locale（`mermaidLabel`／`mermaidLoading`／`mermaidError`）；預覽是 `contentEditable=false`，不影響原本的複製按鈕。
+
+### 測試與文件
+
+- 新增 `tools/check-mermaid.mjs`（納入 `pnpm check`）：只有 mermaid 語言會呼叫 renderer、SVG 插入、role/aria、錯誤訊息、編輯後 400ms debounce 重繪、語言切換；以假 renderer 測 NodeView 接線，實際 Mermaid 引擎在 DSH 實機驗證。
+- `pnpm check` exit 0（加入 check-mermaid 後全部通過）。
+- 在 DSH 0.4.0-rc.1／macOS 實機：建立暫存 `Mermaid 預覽測試.md`（fence 語言為 `mermaid`），看到 SVG flowchart 自動渲染在程式碼下方（AX tree 為 `AXImage description="Mermaid 圖表"`）；驗證後已刪除，筆記總數回到 17。原本 `未命名筆記 (3)` 的 fence 實際是 `yaml`，依設計不渲染。截圖在 `dsh-notebook-ui-verify-1.8.0/`。
+- README、tools/README、三語 locale 與 CHANGELOG 更新；版本 `1.7.0` → `1.8.0`。
+
+## [1.7.0] — 2026-12-29
+
+### 新功能與改善
+
+- **程式碼區塊複製按鈕**：每個程式碼區塊右上角新增複製 icon；點擊後只複製該區塊的純文字（不含 Markdown 圍欄與語法樣式），成功時 icon 變成勾勾、`aria-label`／`title` 改為「已複製程式碼」、`role="status"` 的 live region 同步公告；約 1.6 秒後回到複製狀態。若 async Clipboard API 被拒，會用 textarea＋`document.execCommand('copy')` fallback；兩者都失敗時顯示「複製程式碼失敗」。
+- **自訂 `codeBlock` NodeView**：新增 `src/code-block-view.js`，以 `CodeBlock.extend` 包裝並保持標準 `codeBlock` 節點名稱、command、快捷鍵與 Markdown round-trip。`StarterKit` 的內建 `codeBlock` 關閉，改掛這個 NodeView；按鈕有 `contentEditable=false`、`stopEvent` 與 `ignoreMutation`，不會被當成文件內容。
+- **共用純文字剪貼簿 helper**：`src/clipboard.js` 新增 `writeTextToClipboard()`，優先 `navigator.clipboard.writeText()`、被拒時 fallback 到選取的 textarea＋`execCommand('copy')`，並回傳實際使用的方法供測試。
+- 三語 locale 新增 `codeBlockCopy`／`codeBlockCopied`／`codeBlockCopyFailed`；新增 devDependency `@tiptap/extension-code-block@3.35.3`（與其他 TipTap 套件同版本）。
+
+### 測試與文件
+
+- 新增 `tools/check-code-block-copy.mjs`（納入 `pnpm check`）：NodeView 按鈕與 `<pre><code>` contentDOM、`contenteditable=false`／`aria-label`、只複製程式碼區塊純文字、勾勾狀態、1.6 秒回到 idle、`execCommand('copy')` fallback、失敗提示與 Markdown round-trip。
+- `pnpm check` exit 0（check-code-block-copy 與既有檢查全部通過）。
+- 在 DSH 0.4.0-rc.1／macOS 實機：開啟 `未命名筆記 (3)`，程式碼區塊右上角顯示複製 icon；點擊後變勾勾，`pbpaste` 的 1316 字元與該 fenced block 內容逐字相同，約 1.6 秒後回到複製 icon。截圖在 `dsh-notebook-ui-verify-1.7.0/`。
+- README、tools/README、三語 locale 與 CHANGELOG 更新；版本 `1.6.0` → `1.7.0`。
+
 ## [1.6.0] — 2026-12-20
 
 ### 新功能與改善

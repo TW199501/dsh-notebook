@@ -419,6 +419,12 @@ function createPlugin() {
       copy: 'Copy Markdown',
       copied: 'Markdown copied',
       copyFailed: 'Copy failed',
+      codeBlockCopy: 'Copy code',
+      codeBlockCopied: 'Code copied',
+      codeBlockCopyFailed: 'Could not copy code',
+      mermaidLabel: 'Mermaid diagram',
+      mermaidLoading: 'Rendering Mermaid diagram…',
+      mermaidError: 'Could not render Mermaid diagram',
       download: 'Download .md',
       downloadSaved: 'Saved to {path}',
       downloadFailed: 'Download failed: {error}',
@@ -767,6 +773,12 @@ function createPlugin() {
       copy: '复制 Markdown',
       copied: '已复制 Markdown',
       copyFailed: '复制失败',
+      codeBlockCopy: '复制代码',
+      codeBlockCopied: '已复制代码',
+      codeBlockCopyFailed: '复制代码失败',
+      mermaidLabel: 'Mermaid 图表',
+      mermaidLoading: '正在渲染 Mermaid 图表…',
+      mermaidError: 'Mermaid 图表渲染失败',
       download: '下载 .md',
       downloadSaved: '已存到 {path}',
       downloadFailed: '下载失败：{error}',
@@ -1113,6 +1125,12 @@ function createPlugin() {
       copy: '複製 Markdown',
       copied: '已複製 Markdown',
       copyFailed: '複製失敗',
+      codeBlockCopy: '複製程式碼',
+      codeBlockCopied: '已複製程式碼',
+      codeBlockCopyFailed: '複製程式碼失敗',
+      mermaidLabel: 'Mermaid 圖表',
+      mermaidLoading: '正在渲染 Mermaid 圖表…',
+      mermaidError: 'Mermaid 圖表渲染失敗',
       download: '下載 .md',
       downloadSaved: '已存到 {path}',
       downloadFailed: '下載失敗：{error}',
@@ -7217,6 +7235,21 @@ select.dsh-nb-settingsInput{max-width:240px;cursor:pointer;}
 .dsh-nb-md code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:.9em;background:var(--dsw-alias-markdown-inline-code);padding:1px 5px;border-radius:4px;}
 .dsh-nb-md pre{margin:1em 0;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-markdown-code-block);overflow:auto;}
 .dsh-nb-md pre code{display:block;padding:0;background:none;font-size:12.5px;line-height:1.6;white-space:pre;}
+.dsh-nb-codeBlock{position:relative;}
+.dsh-nb-codeBlock>pre{padding-right:42px;}
+.dsh-nb-codeBlockTools{position:absolute;top:calc(1em + 5px);right:6px;display:flex;align-items:center;z-index:2;}
+.dsh-nb-codeCopy{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:.5px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);cursor:pointer;opacity:.82;}
+.dsh-nb-codeCopy:hover{opacity:1;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);}
+.dsh-nb-codeCopy:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dsh-nb-codeCopy[data-state="copied"]{opacity:1;color:var(--dsw-alias-brand-primary);}
+.dsh-nb-codeCopy[data-state="failed"]{opacity:1;color:var(--dsw-alias-state-warn-label);}
+.dsh-nb-codeCopyStatus{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+.dsh-nb-mermaidPreview{margin:0 0 1em;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);overflow-x:auto;}
+.dsh-nb-mermaidPreview[hidden]{display:none;}
+.dsh-nb-mermaidDiagram{display:flex;justify-content:center;min-width:0;}
+.dsh-nb-mermaidDiagram svg{display:block;max-width:100%;height:auto;}
+.dsh-nb-mermaidStatus{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
+.dsh-nb-mermaidPreview[data-state="error"] .dsh-nb-mermaidStatus{color:var(--dsw-alias-state-warn-label);}
 .dsh-nb-md blockquote{margin:1em 0;padding:2px 0 2px 14px;border-left:3px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);}
 .dsh-nb-md ul,.dsh-nb-md ol{margin:.7em 0;padding-left:1.5em;}
 .dsh-nb-md li{margin:.25em 0;}

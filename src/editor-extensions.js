@@ -20,6 +20,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
+import { NotebookCodeBlock } from './code-block-view.js';
 
 /*
  * Official TipTap extensions whose syntax is not in CommonMark need custom
@@ -200,7 +201,7 @@ function tableHasMergedCells(node) {
 }
 
 /** TipTap is headless; every visible control is ours and follows DSH tokens. */
-export function createEditorExtensions(t) {
+export function createEditorExtensions(t, options = {}) {
   let extensions = null;
   const NotebookTable = Table.extend({
     renderMarkdown(node, h) {
@@ -219,7 +220,19 @@ export function createEditorExtensions(t) {
     StarterKit.configure({
       heading: false,
       paragraph: false,
+      codeBlock: false,
       link: { openOnClick: false, autolink: true, linkOnPaste: true },
+    }),
+    NotebookCodeBlock.configure({
+      labels: {
+        copy: t('codeBlockCopy'),
+        copied: t('codeBlockCopied'),
+        failed: t('codeBlockCopyFailed'),
+        mermaidLabel: t('mermaidLabel'),
+        mermaidLoading: t('mermaidLoading'),
+        mermaidError: t('mermaidError'),
+      },
+      ...(typeof options.mermaidRenderer === 'function' ? { mermaidRenderer: options.mermaidRenderer } : {}),
     }),
     AlignedParagraph,
     AlignedHeading,
@@ -241,4 +254,3 @@ export function createEditorExtensions(t) {
   ];
   return extensions;
 }
-

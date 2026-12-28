@@ -15,6 +15,7 @@
 | `node tools/check-update.mjs` | 用 fake `gh`／GitHub API／token 測試 TipTap 更新工作流的三條觸發路徑、狀態輪詢與 host RPC 防護（不會實際觸發） |
 | `node tools/check-ui.mjs` | 用 happy-dom＋真的 React 渲染 `lib/client.js` 的設定視窗：欄位 `?` 跳教學、行寬 auto／自訂切換、TipTap 更新確認與狀態輪詢 |
 | `node tools/check-clipboard.mjs` | 用 happy-dom＋真 TipTap 測試表格右鍵剪貼簿：快捷鍵文案、無選取停用、單格文字 copy/paste、多格 table→table、TSV 純文字、多格剪下不刪列欄、純文字貼上與空／被拒剪貼簿 |
+| `node tools/check-code-block-copy.mjs` | 用 happy-dom＋真 TipTap 測試程式碼區塊複製按鈕：NodeView、aria-label、只複製純文字、勾勾狀態與計時恢復、`execCommand` fallback、失敗提示 |
 | `node tools/check-pack.mjs` | 用 `npm pack --dry-run` 檢查打包內容正好是執行期檔案，工具與 lockfile 不會混入 |
 | `node tools/release.mjs --dry-run` / `--check` | 版本與 tag 對應；`--check` 供 CI 在 tag push 時使用 |
 | `node tools/update-editor.mjs [--check\|--write]` | 比對並釘住最新的 `@tiptap/*` 版本；`--write` 只改 `package.json`，重建與檢查由人或 `update-editor` workflow 執行 |
@@ -36,6 +37,7 @@ node tools/check-ui.mjs
 node tools/check-editor.mjs
 node tools/check-paste.mjs
 node tools/check-clipboard.mjs
+node tools/check-code-block-copy.mjs
 node tools/check-pack.mjs
 ```
 

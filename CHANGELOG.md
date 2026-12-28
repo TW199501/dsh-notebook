@@ -2,6 +2,22 @@
 
 本專案依語意化版本；版本 tag 為 `v<package.json version>`。更早版本的完整說明在 [GitHub Releases](https://github.com/TW199501/dsh-notebook/releases)。
 
+## [1.7.0] — 2026-12-29
+
+### 新功能與改善
+
+- **程式碼區塊複製按鈕**：每個程式碼區塊右上角新增複製 icon；點擊後只複製該區塊的純文字（不含 Markdown 圍欄與語法樣式），成功時 icon 變成勾勾、`aria-label`／`title` 改為「已複製程式碼」、`role="status"` 的 live region 同步公告；約 1.6 秒後回到複製狀態。若 async Clipboard API 被拒，會用 textarea＋`document.execCommand('copy')` fallback；兩者都失敗時顯示「複製程式碼失敗」。
+- **自訂 `codeBlock` NodeView**：新增 `src/code-block-view.js`，以 `CodeBlock.extend` 包裝並保持標準 `codeBlock` 節點名稱、command、快捷鍵與 Markdown round-trip。`StarterKit` 的內建 `codeBlock` 關閉，改掛這個 NodeView；按鈕有 `contentEditable=false`、`stopEvent` 與 `ignoreMutation`，不會被當成文件內容。
+- **共用純文字剪貼簿 helper**：`src/clipboard.js` 新增 `writeTextToClipboard()`，優先 `navigator.clipboard.writeText()`、被拒時 fallback 到選取的 textarea＋`execCommand('copy')`，並回傳實際使用的方法供測試。
+- 三語 locale 新增 `codeBlockCopy`／`codeBlockCopied`／`codeBlockCopyFailed`；新增 devDependency `@tiptap/extension-code-block@3.35.3`（與其他 TipTap 套件同版本）。
+
+### 測試與文件
+
+- 新增 `tools/check-code-block-copy.mjs`（納入 `pnpm check`）：NodeView 按鈕與 `<pre><code>` contentDOM、`contenteditable=false`／`aria-label`、只複製程式碼區塊純文字、勾勾狀態、1.6 秒回到 idle、`execCommand('copy')` fallback、失敗提示與 Markdown round-trip。
+- `pnpm check` exit 0（check-code-block-copy 與既有檢查全部通過）。
+- 在 DSH 0.4.0-rc.1／macOS 實機：開啟 `未命名筆記 (3)`，程式碼區塊右上角顯示複製 icon；點擊後變勾勾，`pbpaste` 的 1316 字元與該 fenced block 內容逐字相同，約 1.6 秒後回到複製 icon。截圖在 `dsh-notebook-ui-verify-1.7.0/`。
+- README、tools/README、三語 locale 與 CHANGELOG 更新；版本 `1.6.0` → `1.7.0`。
+
 ## [1.6.0] — 2026-12-20
 
 ### 新功能與改善

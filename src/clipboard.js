@@ -141,6 +141,51 @@ export async function writeClipboardPayload({ html, text }) {
   return { ok: false, reason: 'write-unavailable' };
 }
 
+/** Copy plain text with a textarea selection fallback for unfocused/denied cases. */
+function legacyCopyText(text) {
+  if (typeof document === 'undefined' || typeof window === 'undefined' || typeof document.execCommand !== 'function') {
+    return false;
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.cssText = 'position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none;';
+  const active = document.activeElement;
+  document.body.appendChild(area);
+  let ok = false;
+  try {
+    area.select();
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  } finally {
+    area.remove();
+    if (active instanceof HTMLElement) active.focus({ preventScroll: true });
+  }
+  return ok === true;
+}
+
+/**
+ * Copy plain text only (used by the code-block button). Prefers the async
+ * clipboard API and falls back to a temporary selected textarea when the
+ * document is unfocused or the API is denied.
+ */
+export async function writeTextToClipboard(text) {
+  const value = String(text ?? '');
+  const clipboard = typeof navigator === 'undefined' ? null : navigator.clipboard;
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    try {
+      await clipboard.writeText(value);
+      return { ok: true, method: 'navigator.clipboard.writeText' };
+    } catch (error) {
+      if (legacyCopyText(value)) return { ok: true, method: 'execCommand', error };
+      return { ok: false, reason: 'write-failed', error };
+    }
+  }
+  if (legacyCopyText(value)) return { ok: true, method: 'execCommand' };
+  return { ok: false, reason: 'write-unavailable' };
+}
+
 /**
  * Read both flavours. `read()` gives HTML + text in one item; if only
  * `readText()` is usable we still paste plain text. Never throws: the caller

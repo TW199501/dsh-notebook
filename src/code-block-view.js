@@ -8,6 +8,7 @@
  */
 import { CodeBlock } from '@tiptap/extension-code-block';
 import { writeTextToClipboard } from './clipboard.js';
+import { renderMermaidDiagram } from './mermaid-render.js';
 
 const svg = (paths) =>
   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">' +
@@ -25,11 +26,23 @@ const COPY_ICON = svg([
 ]);
 const CHECK_ICON = svg(['M5 12.5l4.2 4.2L19 7']);
 
-const DEFAULT_LABELS = { copy: 'Copy code', copied: 'Copied', failed: 'Copy failed' };
+const DEFAULT_LABELS = {
+  copy: 'Copy code',
+  copied: 'Copied',
+  failed: 'Copy failed',
+  mermaidLabel: 'Mermaid diagram',
+  mermaidLoading: 'Rendering Mermaid diagram…',
+  mermaidError: 'Could not render Mermaid diagram',
+};
+
+function codeLanguage(node) {
+  const language = node?.attrs?.language;
+  return typeof language === 'string' ? language.toLowerCase() : '';
+}
 
 export const NotebookCodeBlock = CodeBlock.extend({
   addOptions() {
-    return { ...this.parent?.(), labels: DEFAULT_LABELS };
+    return { ...this.parent?.(), labels: DEFAULT_LABELS, mermaidRenderer: renderMermaidDiagram };
   },
   addNodeView() {
     return ({ node, extension }) => {
@@ -60,10 +73,28 @@ export const NotebookCodeBlock = CodeBlock.extend({
       const pre = document.createElement('pre');
       const code = document.createElement('code');
       pre.appendChild(code);
-      dom.append(controls, pre);
+
+      const preview = document.createElement('div');
+      preview.className = 'dsh-nb-mermaidPreview';
+      preview.contentEditable = 'false';
+      preview.hidden = true;
+      preview.dataset.state = 'idle';
+      const diagram = document.createElement('div');
+      diagram.className = 'dsh-nb-mermaidDiagram';
+      diagram.setAttribute('role', 'img');
+      diagram.setAttribute('aria-label', labels.mermaidLabel);
+      const mermaidStatus = document.createElement('p');
+      mermaidStatus.className = 'dsh-nb-mermaidStatus';
+      mermaidStatus.setAttribute('role', 'status');
+      mermaidStatus.setAttribute('aria-live', 'polite');
+      preview.append(diagram, mermaidStatus);
+      dom.append(controls, pre, preview);
 
       let text = node.textContent;
       let timer = null;
+      let language = codeLanguage(node);
+      let mermaidToken = 0;
+      let mermaidTimer = null;
 
       const setState = (next) => {
         button.dataset.state = next;
@@ -112,22 +143,104 @@ export const NotebookCodeBlock = CodeBlock.extend({
       button.addEventListener('mousedown', onMouseDown);
       button.addEventListener('click', onClick);
 
+      const hideMermaid = () => {
+        if (mermaidTimer !== null) {
+          window.clearTimeout(mermaidTimer);
+          mermaidTimer = null;
+        }
+        ++mermaidToken;
+        preview.hidden = true;
+        preview.dataset.state = 'idle';
+        diagram.replaceChildren();
+        mermaidStatus.textContent = '';
+      };
+
+      const renderMermaid = () => {
+        mermaidTimer = null;
+        if (language !== 'mermaid' || text.trim() === '') return;
+        const token = ++mermaidToken;
+        const source = text;
+        preview.hidden = false;
+        preview.dataset.state = 'loading';
+        diagram.replaceChildren();
+        mermaidStatus.textContent = labels.mermaidLoading;
+        const renderer =
+          typeof extension.options.mermaidRenderer === 'function'
+            ? extension.options.mermaidRenderer
+            : renderMermaidDiagram;
+        void Promise.resolve()
+          .then(() => renderer(source))
+          .then((result) => {
+            if (token !== mermaidToken) return;
+            if (result && result.ok === true && typeof result.svg === 'string') {
+              diagram.innerHTML = result.svg;
+              preview.dataset.state = 'ready';
+              mermaidStatus.textContent = '';
+            } else {
+              diagram.replaceChildren();
+              preview.dataset.state = 'error';
+              const detail = typeof result?.error === 'string' ? result.error : '';
+              mermaidStatus.textContent = labels.mermaidError + (detail ? ': ' + detail : '');
+            }
+          })
+          .catch((error) => {
+            if (token !== mermaidToken) return;
+            diagram.replaceChildren();
+            preview.dataset.state = 'error';
+            mermaidStatus.textContent = labels.mermaidError + ': ' + String(error?.message ?? error ?? '');
+          });
+      };
+
+      const scheduleMermaid = (delay) => {
+        if (mermaidTimer !== null) {
+          window.clearTimeout(mermaidTimer);
+          mermaidTimer = null;
+        }
+        ++mermaidToken;
+        if (language !== 'mermaid' || text.trim() === '') {
+          preview.hidden = true;
+          preview.dataset.state = 'idle';
+          diagram.replaceChildren();
+          mermaidStatus.textContent = '';
+          return;
+        }
+        const token = mermaidToken;
+        mermaidTimer = window.setTimeout(() => {
+          mermaidTimer = null;
+          if (token === mermaidToken) renderMermaid();
+        }, delay);
+      };
+
+      if (language === 'mermaid') scheduleMermaid(0);
+
       return {
         dom,
         contentDOM: code,
         update(updatedNode) {
           if (updatedNode.type !== node.type) return false;
           text = updatedNode.textContent;
+          const nextLanguage = codeLanguage(updatedNode);
+          const languageChanged = nextLanguage !== language;
+          language = nextLanguage;
+          if (language === 'mermaid') {
+            scheduleMermaid(languageChanged ? 0 : 400);
+          } else if (languageChanged) {
+            hideMermaid();
+          }
           return true;
         },
         stopEvent(event) {
-          return event.target instanceof Node && controls.contains(event.target);
+          return (
+            event.target instanceof Node &&
+            (controls.contains(event.target) || preview.contains(event.target))
+          );
         },
         ignoreMutation(mutation) {
           return !(mutation.target instanceof Node && code.contains(mutation.target));
         },
         destroy() {
           clearTimer();
+          hideMermaid();
           button.removeEventListener('mousedown', onMouseDown);
           button.removeEventListener('click', onClick);
         },

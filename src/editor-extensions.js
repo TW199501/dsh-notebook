@@ -201,7 +201,7 @@ function tableHasMergedCells(node) {
 }
 
 /** TipTap is headless; every visible control is ours and follows DSH tokens. */
-export function createEditorExtensions(t) {
+export function createEditorExtensions(t, options = {}) {
   let extensions = null;
   const NotebookTable = Table.extend({
     renderMarkdown(node, h) {
@@ -228,7 +228,11 @@ export function createEditorExtensions(t) {
         copy: t('codeBlockCopy'),
         copied: t('codeBlockCopied'),
         failed: t('codeBlockCopyFailed'),
+        mermaidLabel: t('mermaidLabel'),
+        mermaidLoading: t('mermaidLoading'),
+        mermaidError: t('mermaidError'),
       },
+      ...(typeof options.mermaidRenderer === 'function' ? { mermaidRenderer: options.mermaidRenderer } : {}),
     }),
     AlignedParagraph,
     AlignedHeading,

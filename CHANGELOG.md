@@ -2,6 +2,23 @@
 
 本專案依語意化版本；版本 tag 為 `v<package.json version>`。更早版本的完整說明在 [GitHub Releases](https://github.com/TW199501/dsh-notebook/releases)。
 
+## [1.9.0] — 2026-12-29
+
+### 新功能與改善
+
+- **Mermaid 貼上自動辨識**：在 WYSIWYG 編輯器貼上裸 Mermaid（第一行是圖表類型、至少兩個內容行，允許 front matter 與 `%%` 註解）、沒有語言但內容像 Mermaid 的 fenced block（```` ``` ```` 或 `~~~`），或已標 `mermaid` 的 fence，會自動轉成 `mermaid` 程式碼區塊並渲染 SVG；不用再手動補 fence。
+- 游標在沒有語言的 code block 內、且該區塊是空的或整段內容被選取時，貼上 Mermaid 會在同一個 transaction 換成貼上的內容並把語言標成 `mermaid`。貼在一般程式碼中間、已標成其他語言（如 `js`、`yaml`）的區塊不轉換；明確標成其他語言的 fence，以及前後有散文的混合 Markdown，也留給原有貼上流程。
+- 偵測規則比對 Mermaid 圖表類型（flowchart／graph、sequenceDiagram、classDiagram、stateDiagram、erDiagram、gantt、pie、journey、mindmap、timeline、gitGraph、C4、quadrantChart 等），單行關鍵字與以「flowchart diagrams are useful.」開頭的散文不誤判。
+- 新增 `src/mermaid-detect.js`（`looksLikeMermaidSource`、`mermaidMarkdownForPastedText`、`tryPasteMermaidIntoCodeBlock`）。這是自訂實作，不使用 TipTap 的 Diagrams 擴充（Pilot／Alpha、私有 registry 的付費套件），也不解析 draw.io／BPMN 或 spreadsheet 資料。
+
+### 測試與文件
+
+- 新增 `tools/check-mermaid-paste.mjs`（納入 `pnpm check`）：裸 Mermaid 多種圖類、單行／散文不誤判、無語言與已標 mermaid 的 backtick／tilde fence、明確其他語言與混合 Markdown 不轉換、front matter、CRLF。
+- `tools/check-mermaid.mjs` 新增偵測後 Markdown 插入後渲染，以及貼入空無語言 code block、整段選取取代的 transaction；貼在內容中間或已標其他語言的區塊不轉換。
+- `CI=true pnpm check` exit 0：17 組全部 ok（含 `check-pack` 25 files、1,244,463 bytes）。
+- 在 DSH 0.4.0-rc.1／macOS 實機：暫存 `Mermaid 貼上測試.md` 以系統剪貼簿＋Cmd+V 貼上裸 `flowchart LR` 與沒有語言的 fenced flowchart（含中文節點），兩者都自動變成 `mermaid` 區塊並渲染 SVG；存檔 Markdown 是 ` ```mermaid ` fence。截圖在 `dsh-notebook-ui-verify-1.9.0/`。驗證後暫存筆記已刪除，筆記數回到 18。
+- README、tools/README、三語 locale 與 CHANGELOG 更新；版本 `1.8.0` → `1.9.0`。
+
 ## [1.8.0] — 2026-12-29
 
 ### 新功能與改善

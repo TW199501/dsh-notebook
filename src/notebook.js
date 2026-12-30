@@ -16,6 +16,7 @@ import { createEditorExtensions } from './editor-extensions.js';
 import { SETTINGS_GUIDES_ZH_TW, findGuideSection } from './settings-guides.js';
 import { CellSelection } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
+import { mermaidMarkdownForPastedText, tryPasteMermaidIntoCodeBlock } from './mermaid-detect.js';
 import {
   clipboardShortcut,
   clipboardMenuDisabled,
@@ -3686,6 +3687,33 @@ function createPlugin() {
             const text = clipboard.getData('text/plain');
             const instance = editorRef.current;
             if (instance === null) return false;
+
+            const from = view.state.selection.$from;
+            const inCodeBlock = from.parent.type.name === 'codeBlock';
+
+            if (inCodeBlock) {
+              // Pasting Mermaid into an existing unlabelled empty code block
+              // (or replacing its whole content) turns it into a Mermaid
+              // block; a paste in the middle of ordinary code is left alone.
+              if (tryPasteMermaidIntoCodeBlock(view, text)) {
+                event.preventDefault();
+                return true;
+              }
+            } else {
+              // Pasting bare Mermaid, an unlabelled Mermaid fence, or a
+              // ```mermaid fence turns it into a Mermaid code block through
+              // the normal Markdown insert path. Non-Mermaid rich pastes are
+              // left for the existing handling below.
+              const mermaidMarkdown = mermaidMarkdownForPastedText(text);
+              if (mermaidMarkdown !== null) {
+                event.preventDefault();
+                window.setTimeout(() => {
+                  if (instance.isDestroyed) return;
+                  instance.commands.insertContent(mermaidMarkdown, { contentType: 'markdown' });
+                }, 0);
+                return true;
+              }
+            }
 
             // Code pastes (YAML/JSON/…), rich or plain, become a fenced code
             // block instead of being parsed as Markdown headings/lists.

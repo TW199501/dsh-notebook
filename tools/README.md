@@ -17,6 +17,7 @@
 | `node tools/check-clipboard.mjs` | 用 happy-dom＋真 TipTap 測試表格右鍵剪貼簿：快捷鍵文案、無選取停用、單格文字 copy/paste、多格 table→table、TSV 純文字、多格剪下不刪列欄、純文字貼上與空／被拒剪貼簿 |
 | `node tools/check-code-block-copy.mjs` | 用 happy-dom＋真 TipTap 測試程式碼區塊複製按鈕：NodeView、aria-label、只複製純文字、勾勾狀態與計時恢復、`execCommand` fallback、失敗提示 |
 | `node tools/check-mermaid.mjs` | 用 happy-dom＋假 renderer 測試 Mermaid code block：只對 mermaid 語言觸發、SVG 插入、錯誤狀態、編輯後 400ms debounce 重繪、語言切換 |
+| `node tools/check-mermaid-paste.mjs` | 測試 Mermaid 貼上偵測：裸 Mermaid、無語言／已標 mermaid 的 fence、非 Mermaid 與散文不誤判、front matter／CRLF |
 | `node tools/check-pack.mjs` | 用 `npm pack --dry-run` 檢查打包內容正好是執行期檔案，工具與 lockfile 不會混入 |
 | `node tools/release.mjs --dry-run` / `--check` | 版本與 tag 對應；`--check` 供 CI 在 tag push 時使用 |
 | `node tools/update-editor.mjs [--check\|--write]` | 比對並釘住最新的 `@tiptap/*` 版本；`--write` 只改 `package.json`，重建與檢查由人或 `update-editor` workflow 執行 |
@@ -40,6 +41,7 @@ node tools/check-paste.mjs
 node tools/check-clipboard.mjs
 node tools/check-code-block-copy.mjs
 node tools/check-mermaid.mjs
+node tools/check-mermaid-paste.mjs
 node tools/check-pack.mjs
 ```
 

@@ -93,6 +93,7 @@ export class NotebookHost {
     await this.ensureRoot();
     if (this.sync === null) {
       this.sync = new SyncManager({ settings: this.settings, root: this.settings.getRoot() });
+      this.sync.startAutoPull();
       this.search = new SearchManager({ settings: this.settings, root: this.settings.getRoot() });
       void this.search.startupRebuild();
     }
@@ -570,6 +571,16 @@ export class NotebookHost {
           this.sync?.setRoot(saved.local.dir);
           this.search?.setRoot(saved.local.dir);
           this.root = saved.local.dir;
+          if (saved.sync.provider === 'off') {
+            this.sync?.stopAutoPull();
+          } else {
+            this.sync?.startAutoPull();
+            // Saving settings with sync enabled performs one immediate
+            // two-way sync. It runs in the background so the settings dialog
+            // can close; failures are recorded in sync status.
+            const pending = this.sync?.now('both');
+            pending?.catch(() => {});
+          }
           this.emitRootChange();
           return { ok: true, value: saved };
         }

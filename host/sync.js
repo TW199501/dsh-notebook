@@ -11,6 +11,7 @@ const SYNC_DIR = '.sync';
 const STATE_FILE = 'state.json';
 const MAX_NOTE_BYTES = 1024 * 1024;
 const AUTO_SYNC_DELAY = 30000;
+const AUTO_PULL_INTERVAL = 60000;
 
 const PROVIDER_MODULES = {
   github: new URL('./providers/github.js', import.meta.url),
@@ -51,13 +52,18 @@ async function atomicWrite(absolute, content, mode = 0o600) {
 
 export class SyncManager {
   /**
-   * @param {{ settings: import('./settings.js').SettingsStore, root: string }} options
+   * @param {{ settings: import('./settings.js').SettingsStore, root: string, pullIntervalMs?: number }} options
    */
   constructor(options) {
     this.settings = options.settings;
     this.root = options.root;
     this.providerFactory = options.providerFactory ?? null;
+    this.pullIntervalMs =
+      Number.isFinite(options.pullIntervalMs) && options.pullIntervalMs > 0
+        ? options.pullIntervalMs
+        : AUTO_PULL_INTERVAL;
     this.timer = null;
+    this.pullTimer = null;
     this.running = null;
     this.lastError = null;
     this.disposed = false;
@@ -66,6 +72,36 @@ export class SyncManager {
   setRoot(root) {
     this.root = root;
     this.lastError = null;
+  }
+
+  /**
+   * Periodically pull remote changes while a provider is enabled.
+   *
+   * Pull only applies remote additions and updates; it never pushes local
+   * edits or mirrors local/remote deletions. Two-way sync still runs after
+   * local writes (debounced) and on demand through `now('both')`.
+   */
+  startAutoPull() {
+    if (this.disposed) return;
+    if (this.getSyncConfig().provider === 'off') {
+      this.stopAutoPull();
+      return;
+    }
+    if (this.pullTimer !== null) return;
+    this.pullTimer = setInterval(() => {
+      if (this.disposed || this.getSyncConfig().provider === 'off') return;
+      void this.now('pull').catch((error) => {
+        this.lastError = error instanceof Error ? error.message : String(error);
+      });
+    }, this.pullIntervalMs);
+    this.pullTimer.unref?.();
+  }
+
+  stopAutoPull() {
+    if (this.pullTimer !== null) {
+      clearInterval(this.pullTimer);
+      this.pullTimer = null;
+    }
   }
 
   getSyncConfig() {
@@ -176,9 +212,16 @@ export class SyncManager {
       throw syncError('sync/disabled', 'Sync is off');
     }
     if (this.running !== null) return this.running;
-    this.running = this.run(direction).finally(() => {
-      this.running = null;
-    });
+    this.running = this.run(direction)
+      .catch((error) => {
+        // Provider loading and setup errors happen before run()'s own catch;
+        // record them here so background callers still surface them in status.
+        this.lastError = error instanceof Error ? error.message : String(error);
+        throw error;
+      })
+      .finally(() => {
+        this.running = null;
+      });
     return this.running;
   }
 
@@ -297,7 +340,17 @@ export class SyncManager {
         }
 
         if (localInfo && !remoteInfo) {
-          if (direction === 'pull') continue;
+          if (direction === 'pull') {
+            // Mirror a remote deletion only when the local copy is unchanged
+            // since the last sync. Local edits and new local notes are left
+            // for two-way sync.
+            if (previous && previous.localHash === localInfo.hash) {
+              await removeLocal(normalized);
+              delete state.files[normalized];
+              report.deletedLocal += 1;
+            }
+            continue;
+          }
           if (previous && previous.localHash === localInfo.hash) {
             // The remote copy disappeared after the last sync: mirror the deletion.
             await removeLocal(normalized);
@@ -311,6 +364,13 @@ export class SyncManager {
 
         if (!localInfo && remoteInfo) {
           if (direction === 'push') continue;
+          if (direction === 'pull') {
+            // A pull never propagates a local deletion to the remote. Skip
+            // files the remote has not changed since the last sync.
+            if (previous && previous.remoteHash === remoteInfo.hash) continue;
+            await pull(normalized, remoteInfo);
+            continue;
+          }
           if (previous && previous.remoteHash === remoteInfo.hash) {
             await removeRemote(normalized, remoteInfo);
             continue;
@@ -347,6 +407,7 @@ export class SyncManager {
 
   dispose() {
     this.disposed = true;
+    this.stopAutoPull();
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;

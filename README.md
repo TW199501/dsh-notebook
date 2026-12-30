@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness 左側欄加入 **筆記本** 入口：用資料夾整理 Markdown 筆記，筆記就是磁碟上的 `.md` 檔、資料夾就是目錄。以 [`TipTap`](https://github.com/ueberdosis/tiptap)（ProseMirror 的所見即所得編輯器）直接編輯——點筆記就像在文件上打字，工具列提供完整的 Markdown 格式（粗斜體、底線、標題 H1–H6、對齊、螢光筆、文字顏色、上下標、清單、待辦、引用、程式碼、表格、連結、圖片、復原／重做與全螢幕）；另保留 Markdown 原始碼模式。支援以目前 DSH 對話模型（或「儲存設定 → 筆記」指定的可用模型）預覽並套用 **AI 優化筆記** 與 **AI 整理資料夾**，小老師的「學習問答」資料夾對 AI 唯讀。
 
-- 版本 `1.9.0`：**Mermaid 貼上自動辨識**：在 WYSIWYG 貼上裸 Mermaid（如 `flowchart TD…`）、沒有語言但內容是 Mermaid 的 fenced block，或在沒有語言的程式碼區塊中貼上 Mermaid，會自動變成 `mermaid` 區塊並渲染成 SVG；原有 Mermaid 圖表自動渲染（原始碼仍可編輯／複製；解析錯誤會顯示錯誤訊息；Mermaid 13 已內嵌，不需 CDN）。
+- 版本 `1.10.0`：**同步更即時**：儲存設定時若同步已啟用，會立即雙向同步一次；Host 每 60 秒自動 pull 遠端的新增、更新與刪除。另外包含 1.9.0 的 **Mermaid 貼上自動辨識**（裸 Mermaid、沒有語言的 fence，或貼入沒有語言的 code block 時自動變成 `mermaid` 區塊並渲染；Mermaid 13 已內嵌，不需 CDN）。
 - 以 DeepSeek Harness `0.3.0-rc.4` 的 Web 用戶端模組表建置（頁面提供 React 19.3.1 與 react-dom）；bundle 已預先打包並提交，安裝時**不需要**建置、不安裝執行期相依、也沒有安裝腳本。
 - 筆記與資料夾存在本機磁碟（預設 `$DSH_HOME/notebook/notes`）的 Markdown 檔與目錄；Host 半提供 `/notebook` RPC，Client 透過已認證的 connection 通道讀寫。
 
@@ -27,7 +27,7 @@
 - **小老師資料夾保護**：`學習問答` 及其子資料夾在左側樹以琥珀色＋鎖頭標示，AI 不可修改、移動、改名或刪除其中的檔案（提示詞與 Host 驗證都會擋下），但你仍可手動編輯。
 - **介面語言**：英文、簡體中文、繁體中文（外掛管理頁、側欄與編輯器工具列；工具列是我們自己的元件，直接使用外掛字典）。
 - **儲存設定**：齒輪開啟彈窗；本地分頁可瀏覽／輸入根目錄、驗證可寫性、建立 `dsh-notebook` 子資料夾、搜尋模式與索引狀態；Google／GitHub／WebDAV／S3 分頁可填寫憑證、測試連線、啟用同步。**設定說明**分頁把本地、Google 雲盤、GitHub、WebDAV、S3 做成可折疊的完整教學：每種都有適合誰、事前準備、逐步設定、欄位填寫範例表、常見錯誤；每個表單欄位旁的「?」會直接跳到對應欄位的說明列（zh-TW）。
-- **雲端同步**：GitHub（私有／push 權限檢查）、Google Drive（OAuth refresh token）、WebDAV（PROPFIND／MKCOL／GET／PUT／DELETE）、S3 相容（SigV4）；存檔後 debounce push、開啟時 pull、可手動「立即同步」；衝突保留 local，remote 另存 `.conflict-<UTC>.md`。
+- **雲端同步**：GitHub（私有／push 權限檢查）、Google Drive（OAuth refresh token）、WebDAV（PROPFIND／MKCOL／GET／PUT／DELETE）、S3 相容（SigV4）；本機存檔後約 30 秒 debounce 雙向同步、開啟筆記本時 pull、**儲存設定且同步啟用時立即雙向同步一次**、**每 60 秒自動 pull 遠端的新增、更新與刪除**，也可手動「立即同步」。定期自動 pull 只會把遠端的變更套到本機（遠端刪除只移除本機未改動的檔案），不會推送本機修改、也不會把本機刪除套到遠端；本機修改與刪除、以及衝突仍由雙向同步處理。衝突保留 local，remote 另存 `.conflict-<UTC>.md`。
 - **搜尋**：預設 ripgrep（L1）；超過 2,000 篇可建 SQLite FTS5 trigram 索引（L2）；索引可刪、可重建，壞掉會自動退回 ripgrep。
 - **主題**：跟隨 DSH 的淺色／深色主題，並以 `--dsw-alias-*` token 覆蓋編輯器配色。
 - 沒有 CDN 或上傳後端：全螢幕用瀏覽器原生 Fullscreen API；Mermaid 圖表由內嵌 Mermaid 13 在 `mermaid` 區塊渲染（貼上自動辨識限常見純文字情況，不解析 draw.io／BPMN）；KaTeX、ECharts、程式碼語法高亮、圖片上傳不提供。圖片以網址插入。
@@ -41,8 +41,8 @@
 - **命令列**：
 
   ```sh
-  # 安裝已發佈的 1.9.0
-  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.9.0
+  # 安裝已發佈的 1.10.0
+  dsh plugin --profile desktop add github:TW199501/dsh-notebook#v1.10.0
   ```
 
   帶 tag 會固定在該版本；省略 `#<tag>` 則跟 `main` 最新內容（`main` 只從 `release` 快轉）。
@@ -66,8 +66,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-notebook
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-notebook-1.9.0.tgz（內容由 package.json 的 files 決定）
-dsh plugin --profile desktop add ./dsh-notebook-1.9.0.tgz
+pnpm pack            # 產生 dsh-notebook-1.10.0.tgz（內容由 package.json 的 files 決定）
+dsh plugin --profile desktop add ./dsh-notebook-1.10.0.tgz
 ```
 
 ## 使用

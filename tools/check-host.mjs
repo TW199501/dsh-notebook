@@ -226,6 +226,50 @@ try {
   assert.equal(hostTree.ok, true);
   assert.equal(hostTree.value.notes.length, 1);
 
+  // Saving settings while sync is enabled starts auto-pull and syncs once
+  // immediately; turning sync off stops the timer. Use a stub so no network
+  // or real provider is involved.
+  const realSync = host.sync;
+  const syncCalls = [];
+  host.sync = {
+    setRoot(value) {
+      syncCalls.push('setRoot:' + value);
+    },
+    startAutoPull() {
+      syncCalls.push('startAutoPull');
+    },
+    stopAutoPull() {
+      syncCalls.push('stopAutoPull');
+    },
+    now(direction) {
+      syncCalls.push('now:' + direction);
+      return Promise.resolve({ pushed: 0, pulled: 0, conflicts: 0, errors: [] });
+    },
+  };
+  const syncRoot = path.join(temporary, 'sync-notes');
+  const syncPayload = {
+    local: { dir: syncRoot },
+    sync: { provider: 'github', github: { owner: 'owner', repo: 'repo', branch: 'main', path: '' } },
+  };
+  const hostSyncEnabled = await host.handle('settings.write', syncPayload);
+  assert.equal(hostSyncEnabled.ok, true);
+  assert.equal(hostSyncEnabled.value.sync.provider, 'github');
+  assert.deepEqual(syncCalls, ['setRoot:' + syncRoot, 'startAutoPull', 'now:both']);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const hostSyncSavedAgain = await host.handle('settings.write', syncPayload);
+  assert.equal(hostSyncSavedAgain.ok, true);
+  assert.equal(syncCalls.at(-1), 'now:both', 'saving settings while sync is enabled syncs again');
+  assert.equal(syncCalls.filter((call) => call === 'now:both').length, 2);
+
+  const hostSyncDisabled = await host.handle('settings.write', {
+    local: { dir: syncRoot },
+    sync: { provider: 'off' },
+  });
+  assert.equal(hostSyncDisabled.ok, true);
+  assert.equal(syncCalls.at(-1), 'stopAutoPull');
+  host.sync = realSync;
+
   const unknown = await host.handle('no.such.endpoint', {});
   assert.equal(unknown.ok, false);
   assert.equal(unknown.error.code, 'notebook/not-found');

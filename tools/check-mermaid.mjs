@@ -10,7 +10,9 @@
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
 import { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import { createEditorExtensions } from '../src/editor-extensions.js';
+import { mermaidMarkdownForPastedText, tryPasteMermaidIntoCodeBlock } from '../src/mermaid-detect.js';
 
 const window = new Window({ url: 'https://localhost/' });
 for (const name of [
@@ -125,4 +127,91 @@ const okRenderer = async () => ({
   editor.destroy();
 }
 
-console.log('check-mermaid: ok (mermaid-only preview, SVG insertion, error state, debounced rerender, language switch)');
+// --- A detected bare Mermaid paste, once converted to Markdown, is a -------
+// --- mermaid code block and renders through the NodeView. -----------------
+{
+  const { editor, calls } = makeEditor('placeholder', okRenderer);
+  editor.commands.selectAll();
+  editor.commands.insertContent(mermaidMarkdownForPastedText('flowchart LR\n  A --> B'), {
+    contentType: 'markdown',
+  });
+  await wait(50);
+  const block = editor.state.doc.firstChild;
+  assert.equal(block.type.name, 'codeBlock');
+  assert.equal(block.attrs.language, 'mermaid');
+  assert.equal(block.textContent, 'flowchart LR\n  A --> B');
+  assert.equal(calls.length, 1);
+  assert.equal(editor.view.dom.querySelector('.dsh-nb-mermaidPreview').dataset.state, 'ready');
+  editor.destroy();
+}
+
+// --- Pasting Mermaid into an empty unlabelled code block marks it mermaid -----
+{
+  const { editor, calls } = makeEditor('```\n```\n', okRenderer);
+  await wait(20);
+  assert.equal(calls.length, 0);
+  const block = editor.state.doc.firstChild;
+  assert.equal(block.type.name, 'codeBlock');
+  assert.equal(block.attrs.language, null);
+  editor.view.dispatch(
+    editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1)),
+  );
+  const handled = tryPasteMermaidIntoCodeBlock(editor.view, 'flowchart LR\n  A --> B');
+  assert.equal(handled, true, 'an empty unlabelled block accepts Mermaid paste');
+  await wait(50);
+  const updated = editor.state.doc.firstChild;
+  assert.equal(updated.attrs.language, 'mermaid');
+  assert.equal(updated.textContent, 'flowchart LR\n  A --> B');
+  assert.equal(calls.length, 1);
+  assert.equal(editor.view.dom.querySelector('.dsh-nb-mermaidPreview').dataset.state, 'ready');
+  assert.match(editor.getMarkdown(), /^```mermaid\nflowchart LR/);
+  editor.destroy();
+}
+
+// --- Selecting the whole content of an unlabelled code block replaces it ------
+{
+  const { editor, calls } = makeEditor('```\nconst x = 1;\n```\n', okRenderer);
+  await wait(20);
+  const block = editor.state.doc.firstChild;
+  assert.equal(block.attrs.language, null);
+  const from = 1;
+  const to = from + block.textContent.length;
+  editor.view.dispatch(
+    editor.state.tr.setSelection(TextSelection.create(editor.state.doc, from, to)),
+  );
+  const handled = tryPasteMermaidIntoCodeBlock(editor.view, 'flowchart TD\n  A --> B');
+  assert.equal(handled, true, 'a fully selected unlabelled block accepts Mermaid paste');
+  await wait(50);
+  const updated = editor.state.doc.firstChild;
+  assert.equal(updated.attrs.language, 'mermaid');
+  assert.equal(updated.textContent, 'flowchart TD\n  A --> B');
+  assert.equal(calls.length, 1);
+  editor.destroy();
+}
+
+// --- A mid-content paste stays plain text; explicitly labelled blocks stay -----
+{
+  const { editor, calls } = makeEditor('```\nconst x = 1;\n```\n', okRenderer);
+  await wait(20);
+  editor.view.dispatch(
+    editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3)),
+  );
+  const handled = tryPasteMermaidIntoCodeBlock(editor.view, 'flowchart TD\n  A --> B');
+  assert.equal(handled, false, 'a paste in the middle of existing code is not converted');
+  assert.equal(editor.state.doc.firstChild.attrs.language, null);
+  assert.equal(calls.length, 0);
+  editor.destroy();
+
+  const js = makeEditor('```js\nflowchart TD\n  A --> B\n```\n', okRenderer);
+  await wait(20);
+  js.editor.view.dispatch(
+    js.editor.state.tr.setSelection(TextSelection.create(js.editor.state.doc, 1)),
+  );
+  const handledJs = tryPasteMermaidIntoCodeBlock(js.editor.view, 'flowchart LR\n  C --> D');
+  assert.equal(handledJs, false, 'an explicitly labelled code block is never relabelled');
+  assert.equal(js.editor.state.doc.firstChild.attrs.language, 'js');
+  assert.equal(js.calls.length, 0);
+  js.editor.destroy();
+}
+
+console.log('check-mermaid: ok (mermaid-only preview, SVG insertion, error state, debounced rerender, language switch, detected-paste insertion, code-block paste marking)');

@@ -2,6 +2,40 @@
 
 本專案依語意化版本；版本 tag 為 `v<package.json version>`。更早版本的完整說明在 [GitHub Releases](https://github.com/TW199501/dsh-notebook/releases)。
 
+## [1.10.0] — 2026-12-30
+
+### 新功能與改善
+
+- **儲存設定後立即同步**：按下「儲存設定」且同步已啟用時，Host 會在背景立即執行一次雙向同步；設定彈窗可照常關閉，失敗（包含 provider 載入失敗）會記在同步狀態的 `lastError`。同步來源設為 `off` 時不觸發，並停止自動 pull 的計時器。
+- **每 60 秒自動 pull 遠端**：同步啟用時，Host 每 60 秒執行一次 `pull`，把遠端新增／更新的筆記寫入本機，並在遠端刪除且本機該檔未改動時移除本機檔案；本機已修改的檔案不會被遠端刪除覆蓋。Client 既有的 2 秒目錄輪詢會刷新筆記列表與目前開啟的筆記。`SyncManager` 新增 `startAutoPull()`／`stopAutoPull()`，`dispose()` 會清除 timer；間隔常數 `AUTO_PULL_INTERVAL = 60000`，建構子可用 `pullIntervalMs` 注入（測試用）。
+- **修正 pull 方向的安全性**：原本 `pull` 在「本機筆記已刪除、遠端檔案未變」時會呼叫 `removeRemote`，定期 pull 可能因此刪掉遠端筆記；現在 pull 會略過這個情況，不推送本機修改、也不把本機刪除套到遠端。雙向同步（本機存檔觸發、儲存設定、手動「立即同步」）仍照原本語意鏡像刪除與產生衝突副本。
+- 既有行為保留：開啟筆記本時 pull、本機存檔後 30 秒 debounce 雙向同步、手動「立即同步」。
+
+### 測試與文件
+
+- `tools/check-sync.mjs` 新增：pull 套用遠端更新／新增、遠端刪除只移除未改動的本機檔、保留本機已修改的檔案、不推送本機修改、不把本機刪除套到遠端、之後的雙向同步仍會鏡像刪除；自動 pull timer 會依週期拉取遠端新增、`stopAutoPull()` 後停止、provider 為 `off` 時不啟動。
+- `tools/check-host.mjs` 新增：`settings.write` 啟用同步時呼叫 `startAutoPull()` 與立即的 `now('both')`、再次儲存設定會再同步一次、設為 `off` 時呼叫 `stopAutoPull()`（以 stub 隔離網路）。
+- `CI=true pnpm check` exit 0：17 組全部 ok（含 `check-pack` 25 files）。
+- 以模擬 provider 與 Host stub 驗證同步邏輯；尚未用真實 GitHub 帳號對網路同步做端對端測試。
+- README、三語 locale 與 CHANGELOG 更新；版本 `1.9.0` → `1.10.0`。
+
+## [1.9.0] — 2026-12-29
+
+### 新功能與改善
+
+- **Mermaid 貼上自動辨識**：在 WYSIWYG 編輯器貼上裸 Mermaid（第一行是圖表類型、至少兩個內容行，允許 front matter 與 `%%` 註解）、沒有語言但內容像 Mermaid 的 fenced block（```` ``` ```` 或 `~~~`），或已標 `mermaid` 的 fence，會自動轉成 `mermaid` 程式碼區塊並渲染 SVG；不用再手動補 fence。
+- 游標在沒有語言的 code block 內、且該區塊是空的或整段內容被選取時，貼上 Mermaid 會在同一個 transaction 換成貼上的內容並把語言標成 `mermaid`。貼在一般程式碼中間、已標成其他語言（如 `js`、`yaml`）的區塊不轉換；明確標成其他語言的 fence，以及前後有散文的混合 Markdown，也留給原有貼上流程。
+- 偵測規則比對 Mermaid 圖表類型（flowchart／graph、sequenceDiagram、classDiagram、stateDiagram、erDiagram、gantt、pie、journey、mindmap、timeline、gitGraph、C4、quadrantChart 等），單行關鍵字與以「flowchart diagrams are useful.」開頭的散文不誤判。
+- 新增 `src/mermaid-detect.js`（`looksLikeMermaidSource`、`mermaidMarkdownForPastedText`、`tryPasteMermaidIntoCodeBlock`）。這是自訂實作，不使用 TipTap 的 Diagrams 擴充（Pilot／Alpha、私有 registry 的付費套件），也不解析 draw.io／BPMN 或 spreadsheet 資料。
+
+### 測試與文件
+
+- 新增 `tools/check-mermaid-paste.mjs`（納入 `pnpm check`）：裸 Mermaid 多種圖類、單行／散文不誤判、無語言與已標 mermaid 的 backtick／tilde fence、明確其他語言與混合 Markdown 不轉換、front matter、CRLF。
+- `tools/check-mermaid.mjs` 新增偵測後 Markdown 插入後渲染，以及貼入空無語言 code block、整段選取取代的 transaction；貼在內容中間或已標其他語言的區塊不轉換。
+- `CI=true pnpm check` exit 0：17 組全部 ok（含 `check-pack` 25 files、1,244,463 bytes）。
+- 在 DSH 0.4.0-rc.1／macOS 實機：暫存 `Mermaid 貼上測試.md` 以系統剪貼簿＋Cmd+V 貼上裸 `flowchart LR` 與沒有語言的 fenced flowchart（含中文節點），兩者都自動變成 `mermaid` 區塊並渲染 SVG；存檔 Markdown 是 ` ```mermaid ` fence。截圖在 `dsh-notebook-ui-verify-1.9.0/`。驗證後暫存筆記已刪除，筆記數回到 18。
+- README、tools/README、三語 locale 與 CHANGELOG 更新；版本 `1.8.0` → `1.9.0`。
+
 ## [1.8.0] — 2026-12-29
 
 ### 新功能與改善

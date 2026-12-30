@@ -340,7 +340,17 @@ export class SyncManager {
         }
 
         if (localInfo && !remoteInfo) {
-          if (direction === 'pull') continue;
+          if (direction === 'pull') {
+            // Mirror a remote deletion only when the local copy is unchanged
+            // since the last sync. Local edits and new local notes are left
+            // for two-way sync.
+            if (previous && previous.localHash === localInfo.hash) {
+              await removeLocal(normalized);
+              delete state.files[normalized];
+              report.deletedLocal += 1;
+            }
+            continue;
+          }
           if (previous && previous.localHash === localInfo.hash) {
             // The remote copy disappeared after the last sync: mirror the deletion.
             await removeLocal(normalized);

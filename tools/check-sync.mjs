@@ -153,6 +153,19 @@ try {
       assert.equal(await readPullLocal('local.md'), 'local v2\n');
       assert.equal(pullRemote.get('local.md'), 'local v1\n');
 
+      // A remote deletion removes the local copy when it is unchanged.
+      pullRemote.delete('new.md');
+      report = await pullManager.now('pull');
+      assert.equal(report.deletedLocal, 1, 'pull mirrors an unchanged remote deletion');
+      assert.equal(await exists('new.md'), false);
+
+      // A locally modified note survives a remote deletion during pull.
+      await writePullLocal('remote.md', 'local edit\n');
+      pullRemote.delete('remote.md');
+      report = await pullManager.now('pull');
+      assert.equal(report.deletedLocal, 0, 'pull keeps a locally modified note');
+      assert.equal(await readPullLocal('remote.md'), 'local edit\n');
+
       // A local deletion must not propagate to the remote during a pull.
       await fs.rm(path.join(pullRoot, 'local.md'));
       report = await pullManager.now('pull');
